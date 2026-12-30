@@ -1,0 +1,163 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MandadosHN | Compras a domicilio</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f3f6fb;
+      color: #183153;
+    }
+    header {
+      background: #0756a5;
+      color: white;
+      padding: 18px 6%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .logo { font-size: 25px; font-weight: bold; }
+    .location { font-size: 13px; margin-top: 5px; }
+    .hero {
+      background: linear-gradient(120deg,#0756a5,#168bd2);
+      color: white;
+      padding: 45px 7%;
+    }
+    .hero h1 { font-size: 34px; margin: 0 0 12px; }
+    .hero p { font-size: 17px; }
+    .search {
+      margin-top: 22px;
+      max-width: 550px;
+      display: flex;
+      background: white;
+      border-radius: 9px;
+      padding: 6px;
+    }
+    .search input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      padding: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    .search button {
+      background: #f2c230;
+      border: 0;
+      padding: 12px 18px;
+      border-radius: 7px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    main { padding: 28px 6%; }
+    h2 { margin-bottom: 8px; }
+    .subtitle { color: #64748b; }
+    .stores {
+      display: grid;
+      grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
+      gap: 18px;
+      margin-top: 22px;
+    }
+    .store {
+      background: white;
+      border-radius: 13px;
+      padding: 22px;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 3px 12px #1831530d;
+    }
+    .store-icon { font-size: 42px; }
+    .store h3 { margin: 12px 0 6px; }
+    .store p { color: #64748b; font-size: 14px; }
+    .store button {
+      width: 100%;
+      background: #0756a5;
+      color: white;
+      border: 0;
+      border-radius: 7px;
+      padding: 12px;
+      margin-top: 12px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .notice {
+      background: #fff7d6;
+      border-left: 4px solid #e5ae12;
+      padding: 15px;
+      border-radius: 7px;
+      margin-top: 28px;
+    }
+    footer {
+      text-align: center;
+      padding: 25px;
+      color: #64748b;
+      font-size: 13px;
+    }
+    @media(max-width:600px) {
+      .hero h1 { font-size: 27px; }
+      .hero { padding: 35px 6%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="logo">🛒 MandadosHN</div>
+      <div class="location">📍 Puerto Cortés, Honduras</div>
+    </div>
+    <div>Compras fáciles, hasta tu puerta</div>
+  </header>
+
+  <section class="hero">
+    <h1>¡Tus compras sin salir de casa!</h1>
+    <p>Elige tu supermercado y recibe tus productos en casa.</p>
+    <div class="search">
+      <input id="search" type="text" placeholder="¿Qué producto estás buscando?">
+      <button onclick="buscar()">Buscar</button>
+    </div>
+  </section>
+
+  <main>
+    <h2>Supermercados disponibles</h2>
+    <p class="subtitle">Selecciona dónde quieres hacer tus compras.</p>
+
+    <div class="stores" id="stores">
+      <article class="store">
+        <div class="store-icon">🏪</div>
+        <h3>Superbarato</h3>
+        <p>Puerto Cortés</p>
+        <button onclick="alert('Pronto podrás ver los productos de Superbarato.')">
+          Ver supermercado
+        </button>
+      </article>
+    </div>
+
+    <div class="notice">
+      <strong>¿Quieres trabajar con nosotros?</strong>
+      <p>Forma parte del equipo de MandadosHN y realiza entregas.</p>
+      <a href="trabajadores.html">Conoce cómo trabajar con nosotros</a>
+    </div>
+  </main>
+
+  <footer>
+    © 2026 MandadosHN · Puerto Cortés, Honduras
+  </footer>
+
+  <script>
+    function buscar() {
+      const producto = document.getElementById('search').value.trim();
+      if (!producto) {
+        alert('Escribe el nombre del producto que buscas.');
+        return;
+      }
+      alert('Buscaremos: ' + producto);
+    }
+  </script>
+</body>
+</html>
