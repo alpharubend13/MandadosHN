@@ -2,162 +2,277 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>MandadosHN | Compras a domicilio</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: Arial, sans-serif;
-      background: #f3f6fb;
-      color: #183153;
-    }
-    header {
-      background: #0756a5;
-      color: white;
-      padding: 18px 6%;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .logo { font-size: 25px; font-weight: bold; }
-    .location { font-size: 13px; margin-top: 5px; }
-    .hero {
-      background: linear-gradient(120deg,#0756a5,#168bd2);
-      color: white;
-      padding: 45px 7%;
-    }
-    .hero h1 { font-size: 34px; margin: 0 0 12px; }
-    .hero p { font-size: 17px; }
-    .search {
-      margin-top: 22px;
-      max-width: 550px;
-      display: flex;
-      background: white;
-      border-radius: 9px;
-      padding: 6px;
-    }
-    .search input {
-      flex: 1;
-      min-width: 0;
-      border: 0;
-      padding: 12px;
-      font-size: 15px;
-      outline: none;
-    }
-    .search button {
-      background: #f2c230;
-      border: 0;
-      padding: 12px 18px;
-      border-radius: 7px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    main { padding: 28px 6%; }
-    h2 { margin-bottom: 8px; }
-    .subtitle { color: #64748b; }
-    .stores {
-      display: grid;
-      grid-template-columns: repeat(auto-fit,minmax(220px,1fr));
-      gap: 18px;
-      margin-top: 22px;
-    }
-    .store {
-      background: white;
-      border-radius: 13px;
-      padding: 22px;
-      border: 1px solid #e2e8f0;
-      box-shadow: 0 3px 12px #1831530d;
-    }
-    .store-icon { font-size: 42px; }
-    .store h3 { margin: 12px 0 6px; }
-    .store p { color: #64748b; font-size: 14px; }
-    .store button {
-      width: 100%;
-      background: #0756a5;
-      color: white;
-      border: 0;
-      border-radius: 7px;
-      padding: 12px;
-      margin-top: 12px;
-      cursor: pointer;
-      font-weight: bold;
-    }
-    .notice {
-      background: #fff7d6;
-      border-left: 4px solid #e5ae12;
-      padding: 15px;
-      border-radius: 7px;
-      margin-top: 28px;
-    }
-    footer {
-      text-align: center;
-      padding: 25px;
-      color: #64748b;
-      font-size: 13px;
-    }
-    @media(max-width:600px) {
-      .hero h1 { font-size: 27px; }
-      .hero { padding: 35px 6%; }
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MandadosHN | Compras a domicilio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#183153}
+header{background:#0756a5;color:white;padding:17px 6%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.logo{font-size:25px;font-weight:bold}
+.hero{background:linear-gradient(120deg,#0756a5,#168bd2);color:white;padding:38px 7%}
+.hero h1{margin:0 0 10px;font-size:32px}
+.search{display:flex;background:white;padding:5px;border-radius:9px;max-width:550px;margin-top:20px}
+.search input{flex:1;min-width:0;border:0;padding:12px;font-size:15px;outline:none}
+button{cursor:pointer;border:0;border-radius:7px;padding:11px 16px;font-weight:bold}
+.search button{background:#f2c230}
+main{padding:28px 6%}
+.subtitle{color:#64748b}
+.stores,.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:17px;margin-top:20px}
+.store,.product{background:white;border:1px solid #e2e8f0;border-radius:13px;padding:17px;box-shadow:0 3px 12px #1831530d}
+.store-icon{font-size:38px}
+.store button{background:#0756a5;color:white;width:100%;margin-top:10px}
+.categories{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
+.categories button{background:#e1edfa;color:#0756a5}
+.categories button.active{background:#0756a5;color:white}
+.product img{width:100%;height:145px;object-fit:contain;border-radius:8px;background:#f8fafc}
+.product h3{font-size:16px;margin:12px 0 5px}
+.product p{font-size:13px;color:#64748b;margin:5px 0}
+.price{font-size:19px;font-weight:bold;color:#0756a5;margin:12px 0}
+.add{background:#f2c230;width:100%}
+.notice{background:#fff7d6;border-left:4px solid #e5ae12;padding:15px;border-radius:7px;margin-top:30px}
+.cart{position:fixed;right:18px;bottom:18px;background:#0756a5;color:white;border-radius:30px;padding:14px 20px;box-shadow:0 3px 12px #0003}
+.back{background:#e1edfa;color:#0756a5;margin:12px 0}
+.status{padding:18px;background:white;border-radius:10px;margin-top:18px}
+footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
+@media(max-width:600px){.hero h1{font-size:26px}.hero{padding:30px 6%}}
+</style>
 </head>
 <body>
-  <header>
-    <div>
-      <div class="logo">🛒 MandadosHN</div>
-      <div class="location">📍 Puerto Cortés, Honduras</div>
-    </div>
-    <div>Compras fáciles, hasta tu puerta</div>
-  </header>
+<header>
+  <div>
+    <div class="logo">🛒 MandadosHN</div>
+    <div>📍 Puerto Cortés, Honduras</div>
+  </div>
+  <div>Compras fáciles, hasta tu puerta</div>
+</header>
 
-  <section class="hero">
-    <h1>¡Tus compras sin salir de casa!</h1>
-    <p>Elige tu supermercado y recibe tus productos en casa.</p>
-    <div class="search">
-      <input id="search" type="text" placeholder="¿Qué producto estás buscando?">
-      <button onclick="buscar()">Buscar</button>
+<section class="hero">
+  <h1>¡Tus compras sin salir de casa!</h1>
+  <p>Elige tu supermercado y encuentra lo que necesitas.</p>
+  <div class="search">
+    <input id="search" placeholder="¿Qué producto estás buscando?">
+    <button onclick="searchProducts()">Buscar</button>
+  </div>
+</section>
+
+<main>
+  <section id="storeSection">
+    <h2>Supermercados disponibles</h2>
+    <p class="subtitle">Selecciona dónde quieres hacer tus compras.</p>
+    <div class="stores" id="stores">
+      <p class="status">Cargando supermercados...</p>
     </div>
   </section>
 
-  <main>
-    <h2>Supermercados disponibles</h2>
-    <p class="subtitle">Selecciona dónde quieres hacer tus compras.</p>
+  <section id="shopSection" hidden>
+    <button class="back" onclick="showStores()">← Volver a supermercados</button>
+    <h2 id="storeTitle"></h2>
+    <p class="subtitle">Selecciona una categoría o busca un producto.</p>
+    <div class="categories" id="categories"></div>
+    <div class="products" id="products"></div>
+  </section>
 
-    <div class="stores" id="stores">
-      <article class="store">
-        <div class="store-icon">🏪</div>
-        <h3>Superbarato</h3>
-        <p>Puerto Cortés</p>
-        <button onclick="alert('Pronto podrás ver los productos de Superbarato.')">
-          Ver supermercado
-        </button>
-      </article>
-    </div>
+  <div class="notice">
+    <strong>¿Quieres trabajar con nosotros?</strong>
+    <p>Forma parte del equipo de MandadosHN y realiza entregas.</p>
+    <a href="trabajadores.html">Conoce cómo trabajar con nosotros</a>
+  </div>
+</main>
 
-    <div class="notice">
-      <strong>¿Quieres trabajar con nosotros?</strong>
-      <p>Forma parte del equipo de MandadosHN y realiza entregas.</p>
-      <a href="trabajadores.html">Conoce cómo trabajar con nosotros</a>
-    </div>
-  </main>
+<button class="cart" onclick="showCart()">🛒 Carrito (<span id="cartCount">0</span>)</button>
 
-  <footer>
-    © 2026 MandadosHN · Puerto Cortés, Honduras
-  </footer>
+<footer>© 2026 MandadosHN · Puerto Cortés, Honduras</footer>
 
-  <script>
-    function buscar() {
-      const producto = document.getElementById('search').value.trim();
-      if (!producto) {
-        alert('Escribe el nombre del producto que buscas.');
-        return;
-      }
-      alert('Buscaremos: ' + producto);
+<script>
+// CONFIGURACIÓN DE SUPABASE
+const SUPABASE_URL = "PEGA_AQUI_TU_URL_DE_SUPABASE";
+const SUPABASE_KEY = "PEGA_AQUI_TU_CLAVE_PUBLICABLE";
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentStore = null;
+let currentCategory = null;
+let allProducts = [];
+let cart = [];
+
+async function loadStores(){
+  const box = document.getElementById("stores");
+  const {data,error} = await db.from("stores")
+    .select("id,name,address,description,image_url")
+    .eq("is_active",true).order("name");
+
+  if(error){
+    box.textContent = "No se pudieron cargar los supermercados. Verifica la conexión.";
+    console.error(error);
+    return;
+  }
+  box.innerHTML = "";
+  if(!data.length){
+    box.textContent = "No hay supermercados disponibles por el momento.";
+    return;
+  }
+
+  data.forEach(store=>{
+    const card = document.createElement("article");
+    card.className = "store";
+    const icon = document.createElement("div");
+    icon.className = "store-icon";
+    icon.textContent = "🏪";
+    const name = document.createElement("h3");
+    name.textContent = store.name;
+    const address = document.createElement("p");
+    address.textContent = store.address || "Puerto Cortés";
+    const button = document.createElement("button");
+    button.textContent = "Ver supermercado";
+    button.onclick = ()=>openStore(store);
+    card.append(icon,name,address,button);
+    box.appendChild(card);
+  });
+}
+
+async function openStore(store){
+  currentStore = store;
+  currentCategory = null;
+  document.getElementById("storeSection").hidden = true;
+  document.getElementById("shopSection").hidden = false;
+  document.getElementById("storeTitle").textContent = store.name;
+  await loadCategories();
+  await loadProducts();
+}
+
+async function loadCategories(){
+  const box = document.getElementById("categories");
+  box.innerHTML = "";
+  addCategoryButton("Todos",null);
+
+  const {data,error} = await db.from("categories")
+    .select("id,name")
+    .eq("store_id",currentStore.id)
+    .eq("is_active",true).order("name");
+
+  if(error){console.error(error);return;}
+  data.forEach(cat=>addCategoryButton(cat.name,cat.id));
+}
+
+function addCategoryButton(name,id){
+  const button = document.createElement("button");
+  button.textContent = name;
+  if(currentCategory===id) button.classList.add("active");
+  button.onclick = async ()=>{
+    currentCategory=id;
+    document.querySelectorAll(".categories button").forEach(b=>b.classList.remove("active"));
+    button.classList.add("active");
+    await loadProducts();
+  };
+  document.getElementById("categories").appendChild(button);
+}
+
+async function loadProducts(){
+  const box = document.getElementById("products");
+  box.innerHTML = '<p class="status">Cargando productos...</p>';
+
+  let query = db.from("products")
+    .select("id,name,description,price,image_url,brand,presentation,category_id")
+    .eq("store_id",currentStore.id)
+    .eq("is_available",true).order("name");
+
+  if(currentCategory!==null) query=query.eq("category_id",currentCategory);
+
+  const {data,error}=await query;
+  if(error){
+    box.textContent="No se pudieron cargar los productos.";
+    console.error(error);
+    return;
+  }
+  allProducts=data;
+  renderProducts(data);
+}
+
+function renderProducts(items){
+  const box=document.getElementById("products");
+  box.innerHTML="";
+  if(!items.length){
+    box.textContent="No hay productos disponibles en esta sección.";
+    return;
+  }
+
+  items.forEach(product=>{
+    const card=document.createElement("article");
+    card.className="product";
+
+    if(product.image_url){
+      const img=document.createElement("img");
+      img.src=product.image_url;
+      img.alt=product.name;
+      card.appendChild(img);
     }
-  </script>
+
+    const name=document.createElement("h3");
+    name.textContent=product.name;
+    const brand=document.createElement("p");
+    brand.textContent=[product.brand,product.presentation].filter(Boolean).join(" · ");
+    const description=document.createElement("p");
+    description.textContent=product.description||"";
+    const price=document.createElement("div");
+    price.className="price";
+    price.textContent="L "+Number(product.price).toFixed(2);
+    const button=document.createElement("button");
+    button.className="add";
+    button.textContent="Agregar al carrito";
+    button.onclick=()=>addToCart(product);
+
+    card.append(name,brand,description,price,button);
+    box.appendChild(card);
+  });
+}
+
+function searchProducts(){
+  const term=document.getElementById("search").value.trim().toLowerCase();
+  if(!term){alert("Escribe el nombre del producto.");return;}
+  if(!currentStore){
+    alert("Primero selecciona un supermercado.");
+    return;
+  }
+  const results=allProducts.filter(p=>
+    [p.name,p.brand,p.presentation,p.description].filter(Boolean)
+      .some(v=>v.toLowerCase().includes(term))
+  );
+  renderProducts(results);
+}
+
+function addToCart(product){
+  if(!currentStore)return;
+  const found=cart.find(i=>i.id===product.id);
+  if(found)found.quantity++;
+  else cart.push({...product,quantity:1,storeId:currentStore.id,storeName:currentStore.name});
+  updateCart();
+}
+
+function updateCart(){
+  document.getElementById("cartCount").textContent=
+    cart.reduce((sum,item)=>sum+item.quantity,0);
+}
+
+function showCart(){
+  if(!cart.length){alert("Tu carrito está vacío.");return;}
+  const lines=cart.map(i=>
+    `${i.quantity} x ${i.name} - L ${(i.price*i.quantity).toFixed(2)}`
+  );
+  const total=cart.reduce((sum,i)=>sum+i.price*i.quantity,0);
+  alert("Tu carrito:\n\n"+lines.join("\n")+"\n\nTotal: L "+total.toFixed(2)+
+    "\n\nEl proceso de pago se habilitará en la siguiente etapa.");
+}
+
+function showStores(){
+  document.getElementById("shopSection").hidden=true;
+  document.getElementById("storeSection").hidden=false;
+  currentStore=null;
+  currentCategory=null;
+}
+
+loadStores();
+</script>
 </body>
 </html>
