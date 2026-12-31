@@ -484,6 +484,14 @@ function locateSignupCustomer(){
   status.textContent=err.code===1?"Permite el acceso a la ubicación o selecciona el punto manualmente.":"No pudimos obtener tu ubicación. Selecciona el punto en el mapa.";
  },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
 }
+async function saveCustomerProfile(user){
+ const meta=user?.user_metadata||{};
+ const fullName=(meta.full_name||meta.name||"").trim();
+ const phone=(meta.phone||"").trim();
+ if(!user?.id||(!fullName&&!phone))return;
+ const {error}=await db.from("profiles").upsert({id:user.id,full_name:fullName,phone},{onConflict:"id"});
+ if(error)throw error;
+}
 async function saveSignupAddress(user){
  const meta=user?.user_metadata||{};
  const address=(meta.delivery_address||"").trim();
@@ -583,6 +591,7 @@ async function submitAuth(){
   if(result.data.session){
    currentUser=result.data.user;
    try{await saveSignupAddress(currentUser)}catch(saveError){console.error("No se pudo guardar la dirección de registro:",saveError);message.textContent="Tu cuenta se creó, pero no se pudo guardar la dirección. Comprueba que customer_addresses esté expuesta en la API de Supabase.";return;}
+   try{await saveCustomerProfile(currentUser)}catch(profileError){console.error("No se pudo guardar el perfil del cliente:",profileError)}
    afterAuthentication();
   }else{
    message.textContent="Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.";
@@ -594,6 +603,7 @@ async function submitAuth(){
 async function afterAuthentication(){
  const name=currentUser?.user_metadata?.full_name||currentUser?.email||"Mi cuenta";
  try{await saveSignupAddress(currentUser)}catch(e){console.error("No se pudo guardar la dirección de registro:",e)}
+ try{await saveCustomerProfile(currentUser)}catch(e){console.error("No se pudo guardar el perfil del cliente:",e)}
  const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
  closeAuth();
  if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
