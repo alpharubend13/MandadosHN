@@ -356,6 +356,16 @@ function updateCart(){
   cart.reduce((sum,item)=>sum+item.quantity,0);
 }
 
+// La tarifa se calcula por unidades totales dentro de cada supermercado.
+function getBuyerFee(units){
+ if(units<=0)return 0;
+ if(units<=10)return 100;
+ if(units<=20)return 150;
+ if(units<=30)return 200;
+ if(units<=40)return 350;
+ return null; // La tarifa para más de 40 unidades aún no está definida.
+}
+
 function showCart(){
  renderCart();
  document.getElementById("cartOverlay").classList.add("open");
@@ -391,9 +401,22 @@ function renderCart(){
    const plus=document.createElement("button");plus.textContent="+";plus.onclick=()=>changeQuantity(item.id,1,storeId);
    controls.append(minus,qty,plus);line.append(info,controls);section.append(line);
   });
+  const units=group.reduce((sum,i)=>sum+i.quantity,0);
   const subtotal=group.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
-  const total=document.createElement("p");total.className="total";total.textContent="Subtotal: L "+subtotal.toFixed(2);section.append(total);
-  const checkout=document.createElement("button");checkout.className="primary";checkout.textContent="Hacer pedido en "+group[0].storeName;
+  const fee=getBuyerFee(units);
+  const unitsLine=document.createElement("p");unitsLine.className="muted";
+  unitsLine.textContent="Unidades en este supermercado: "+units;section.append(unitsLine);
+  const feeLine=document.createElement("p");feeLine.style.cssText="margin:8px 0;font-weight:bold;color:#0756a5";
+  feeLine.textContent=fee===null?"Tarifa comprador/chofer: pendiente (más de 40 unidades)":"Tarifa comprador/chofer: L "+fee;
+  section.append(feeLine);
+  const subtotalLine=document.createElement("p");subtotalLine.style.cssText="margin:8px 0";
+  subtotalLine.textContent="Subtotal de productos: L "+subtotal.toFixed(2);section.append(subtotalLine);
+  const total=document.createElement("p");total.className="total";
+  total.textContent=fee===null?"Total: pendiente de tarifa":"Total con comprador/chofer: L "+(subtotal+fee).toFixed(2);section.append(total);
+  const checkout=document.createElement("button");checkout.className="primary";
+  checkout.textContent="Hacer pedido en "+group[0].storeName;
+  checkout.disabled=fee===null;
+  if(fee===null){checkout.style.opacity=".55";checkout.style.cursor="not-allowed";}
   checkout.onclick=()=>openCheckout(storeId);section.append(checkout);
   items.append(section);
  });
@@ -589,11 +612,14 @@ async function placeOrder(){
  if(!currentUser){errorBox.textContent="Tu sesión terminó. Inicia sesión nuevamente.";return;}
  const storeItems=cart.filter(item=>item.storeId===checkoutStoreId);
  if(!storeItems.length){errorBox.textContent="Este carrito está vacío.";return;}
+ const units=storeItems.reduce((sum,item)=>sum+item.quantity,0);
+ const buyerFee=getBuyerFee(units);
+ if(buyerFee===null){errorBox.textContent="Para más de 40 unidades todavía no hay una tarifa definida. Reduce la cantidad o consulta con administración.";return;}
  button.disabled=true;button.textContent="Guardando pedido...";errorBox.textContent="";
  try{
   const subtotal=storeItems.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
   const fullAddress=reference?address+". Referencia: "+reference:address;
-  const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal,delivery_fee:0,status:"pending"};
+  const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal+buyerFee,delivery_fee:buyerFee,status:"pending"};
   const {data:order,error:orderError}=await db.from("orders").insert(orderPayload).select("id").single();
   if(orderError)throw orderError;
   const rows=storeItems.map(item=>({order_id:order.id,product_id:item.id,product_name:item.name,quantity:item.quantity,unit_price:Number(item.price)}));
