@@ -3,7 +3,490 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
+<meta name=
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MandadosHN | Compras a domicilio</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#183153}
+button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;font-weight:bold}
+header{background:#0756a5;color:white;padding:16px 6%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.header-actions button{background:#f2c230;color:#183153}.auth-user{font-size:13px;color:white}
+.logo{font-size:25px;font-weight:bold}
+.hero{background:linear-gradient(120deg,#0756a5,#168bd2);color:white;padding:38px 7%}
+.hero h1{margin:0 0 10px;font-size:32px}
+.search{display:flex;background:white;padding:5px;border-radius:10px;max-width:570px;margin-top:20px}
+.search input{flex:1;min-width:0;border:0;padding:12px;font-size:15px;outline:none}
+.search button{background:#f2c230}
+main{padding:28px 6%;min-height:55vh}
+.subtitle{color:#64748b}
+.stores,.products{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:17px;margin-top:20px}
+.store,.product{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 3px 12px #1831530d}
+.store-icon{font-size:38px}
+.store button{background:#0756a5;color:white;width:100%;margin-top:10px}
+.categories{display:flex;gap:9px;flex-wrap:wrap;margin:20px 0}
+.categories button{background:#e1edfa;color:#0756a5}
+.categories button.active{background:#0756a5;color:white}
+.product{position:relative;cursor:pointer;transition:.18s}
+.product:hover{transform:translateY(-2px);box-shadow:0 5px 17px #18315318}
+.product img{width:100%;height:155px;object-fit:contain;border-radius:9px;background:#f8fafc}
+.product-image-placeholder{height:155px;background:#f1f5f9;border-radius:9px;display:grid;place-items:center;font-size:45px}
+.product h3{font-size:16px;margin:12px 35px 5px 0}
+.product p{font-size:13px;color:#64748b;margin:5px 0;line-height:1.4}
+.price{font-size:20px;font-weight:bold;color:#0756a5;margin:12px 0}
+.plus{position:absolute;right:13px;top:13px;width:38px;height:38px;border-radius:50%;background:#0756a5;color:white;font-size:25px;padding:0;display:grid;place-items:center;z-index:2}
+.plus:hover,.primary:hover{background:#064581}
+.notice{background:#fff7d6;border-left:4px solid #e5ae12;padding:15px;border-radius:7px;margin-top:30px}
+.cart{position:fixed;right:18px;bottom:18px;background:#0756a5;color:white;border-radius:30px;padding:14px 20px;box-shadow:0 3px 12px #0003;z-index:5}
+.back{background:#e1edfa;color:#0756a5;margin:12px 0}
+.status{padding:18px;background:white;border-radius:10px;margin-top:18px}
+footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
+.overlay{display:none;position:fixed;inset:0;background:#10243bcc;z-index:10;align-items:center;justify-content:center;padding:15px}
+.overlay.open{display:flex}
+.panel{background:white;border-radius:17px;width:min(100%,560px);max-height:90vh;overflow:auto;padding:22px;position:relative}
+.close{position:absolute;right:14px;top:12px;background:#edf2f7;color:#183153;font-size:20px;width:38px;height:38px;padding:0}
+.detail-image{width:100%;height:260px;object-fit:contain;background:#f8fafc;border-radius:12px;margin:12px 0}
+.detail-placeholder{height:260px;background:#f1f5f9;border-radius:12px;display:grid;place-items:center;font-size:65px;margin:12px 0}
+.detail-title{font-size:25px;margin:12px 0 5px}
+.quantity{display:flex;align-items:center;justify-content:center;gap:22px;background:#f1f5f9;border-radius:12px;padding:10px;margin:17px 0}
+.quantity button{font-size:25px;width:43px;height:43px;padding:0;background:white;color:#0756a5}
+.quantity span{font-size:19px;font-weight:bold;min-width:25px;text-align:center}
+.primary{background:#0756a5;color:white;width:100%;padding:14px;font-size:16px}
+.cart-line{display:flex;align-items:center;gap:12px;border-bottom:1px solid #e2e8f0;padding:13px 0}
+.cart-line-info{flex:1;min-width:0}
+.cart-line-info strong{display:block}
+.cart-line-info small{color:#64748b}
+.mini-quantity{display:flex;align-items:center;gap:8px}
+.mini-quantity button{width:30px;height:30px;padding:0;background:#e1edfa;color:#0756a5;font-size:18px}
+.total{font-size:21px;font-weight:bold;text-align:right;margin:18px 0}
+.secondary{background:#e1edfa;color:#0756a5;width:100%;margin-bottom:10px}
+.empty{text-align:center;padding:25px;color:#64748b}
+.auth-form{display:grid;gap:11px;margin-top:16px}.auth-form label{font-size:13px;font-weight:bold}.auth-form input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}.auth-message{font-size:14px;color:#0756a5;min-height:18px}.auth-switch{background:transparent;color:#0756a5;width:100%}
+@media(max-width:600px){
+ .hero h1{font-size:26px}
+ .hero{padding:30px 6%}
+ main{padding:22px 5%}
+ .stores,.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .product{padding:11px}
+ .product img,.product-image-placeholder{height:120px}
+ .product h3{font-size:14px}
+ .price{font-size:18px}
+ .plus{right:8px;top:8px;width:34px;height:34px}
+ .panel{padding:18px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <div class="logo">🛒 MandadosHN</div>
+  <div>📍 Puerto Cortés, Honduras</div>
+ </div>
+ <div>Compras fáciles, hasta tu puerta</div>
+ <div class="header-actions">
+  <span class="auth-user" id="authUserLabel">Explora sin registrarte</span>
+  <button id="authHeaderButton" onclick="openAuth('login')">Iniciar sesión</button>
+ </div>
+</header>
+
+<section class="hero">
+ <h1>¡Tus compras sin salir de casa!</h1>
+ <p>Elige tu supermercado y encuentra lo que necesitas.</p>
+ <div class="search">
+  <input id="search" placeholder="¿Qué producto estás buscando?">
+  <button onclick="searchProducts()">Buscar</button>
+ </div>
+</section>
+
+<main>
+ <section id="storeSection">
+  <h2>Supermercados disponibles</h2>
+  <p class="subtitle">Selecciona dónde quieres hacer tus compras.</p>
+  <div class="stores" id="stores"><p class="status">Cargando supermercados...</p></div>
+ </section>
+
+ <section id="shopSection" hidden>
+  <button class="back" onclick="showStores()">← Volver a supermercados</button>
+  <h2 id="storeTitle"></h2>
+  <p class="subtitle">Selecciona una categoría o busca un producto.</p>
+  <div class="categories" id="categories"></div>
+  <div class="products" id="products"></div>
+ </section>
+
+ <div class="notice">
+  <strong>¿Quieres trabajar con nosotros?</strong>
+  <p>Forma parte del equipo de MandadosHN y realiza entregas.</p>
+  <a href="trabajadores.html">Conoce cómo trabajar con nosotros</a>
+ </div>
+</main>
+
+<button class="cart" onclick="showCart()">🛒 Carrito (<span id="cartCount">0</span>)</button>
+<footer>© 2026 MandadosHN · Puerto Cortés, Honduras</footer>
+
+<!-- FICHA DEL PRODUCTO -->
+<div class="overlay" id="detailOverlay" onclick="outsideClose(event,'detailOverlay')">
+ <section class="panel">
+  <button class="close" onclick="closeDetail()">×</button>
+  <div id="detailContent"></div>
+ </section>
+</div>
+
+<!-- CUENTA DEL CLIENTE -->
+<div class="overlay" id="authOverlay" onclick="outsideClose(event,'authOverlay')">
+ <section class="panel">
+  <button class="close" onclick="closeAuth()">×</button>
+  <h2 id="authTitle">¡Crea tu cuenta para comprar!</h2>
+  <p class="subtitle" id="authIntro">Puedes explorar los supermercados sin registrarte. Para agregar productos necesitas una cuenta.</p>
+  <div class="auth-form">
+   <div id="signupFields">
+    <label for="authName">Nombre completo</label><input id="authName" autocomplete="name" placeholder="Tu nombre completo">
+    <label for="authPhone">Número de teléfono</label><input id="authPhone" type="tel" autocomplete="tel" placeholder="Ej. 98765432">
+   </div>
+   <label for="authEmail">Correo electrónico</label><input id="authEmail" type="email" autocomplete="email" placeholder="tu correo electrónico">
+   <label for="authPassword">Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
+   <p class="auth-message" id="authMessage"></p>
+   <button class="primary" id="authSubmit" onclick="submitAuth()">Crear mi cuenta</button>
+   <button class="auth-switch" id="authSwitch" onclick="toggleAuthMode()">Ya tengo una cuenta · Iniciar sesión</button>
+  </div>
+ </section>
+</div>
+
+<!-- CARRITO -->
+<div class="overlay" id="cartOverlay" onclick="outsideClose(event,'cartOverlay')">
+ <section class="panel">
+  <button class="close" onclick="closeCart()">×</button>
+  <h2>🛒 Mi carrito</h2>
+  <p class="subtitle" id="cartStoreName"></p>
+  <div id="cartItems"></div>
+  <div id="cartFooter"></div>
+ </section>
+</div>
+
+<script>
+const SUPABASE_URL="https://jhpjqtxledmefbxauiho.supabase.co";
+const SUPABASE_KEY="sb_publishable_7Mm7RjfGf_xuBNr-yHO0Ew_RWnWg2hW";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentStore=null;
+let currentCategory=null;
+let allProducts=[];
+let cart=[];
+let selectedProduct=null;
+let detailQuantity=1;
+let currentUser=null;
+let authMode="signup";
+let pendingCartAction=null;
+
+async function loadStores(){
+ const box=document.getElementById("stores");
+ const {data,error}=await db.from("stores")
+  .select("id,name,address,description,image_url")
+  .eq("is_active",true).order("name");
+ if(error){box.textContent="No se pudieron cargar los supermercados.";console.error(error);return}
+ box.innerHTML="";
+ if(!data.length){box.textContent="No hay supermercados disponibles por el momento.";return}
+ data.forEach(store=>{
+  const card=document.createElement("article");card.className="store";
+  const icon=document.createElement("div");icon.className="store-icon";icon.textContent="🏪";
+  const name=document.createElement("h3");name.textContent=store.name;
+  const address=document.createElement("p");address.textContent=store.address||"Puerto Cortés";
+  const button=document.createElement("button");button.textContent="Ver supermercado";
+  button.onclick=()=>openStore(store);
+  card.append(icon,name,address,button);box.append(card);
+ });
+}
+
+async function openStore(store){
+ if(cart.length && cart[0].storeId!==store.id){
+  alert("Tu carrito tiene productos de "+cart[0].storeName+". Finaliza o vacía ese pedido antes de comprar en otro supermercado.");
+  return;
+ }
+ currentStore=store;currentCategory=null;
+ document.getElementById("storeSection").hidden=true;
+ document.getElementById("shopSection").hidden=false;
+ document.getElementById("storeTitle").textContent=store.name;
+ document.getElementById("search").value="";
+ await loadCategories();
+ await loadProducts();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function loadCategories(){
+ const box=document.getElementById("categories");box.innerHTML="";
+ addCategoryButton("Todos",null);
+ const {data,error}=await db.from("categories").select("id,name")
+  .eq("store_id",currentStore.id).eq("is_active",true).order("name");
+ if(error){console.error(error);return}
+ data.forEach(cat=>addCategoryButton(cat.name,cat.id));
+}
+
+function addCategoryButton(name,id){
+ const button=document.createElement("button");
+ button.textContent=name;
+ if(currentCategory===id)button.classList.add("active");
+ button.onclick=async()=>{
+  currentCategory=id;
+  document.querySelectorAll(".categories button").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+  await loadProducts();
+ };
+ document.getElementById("categories").append(button);
+}
+
+async function loadProducts(){
+ const box=document.getElementById("products");
+ box.innerHTML='<p class="status">Cargando productos...</p>';
+ let query=db.from("products")
+  .select("id,name,description,price,image_url,brand,presentation,category_id")
+  .eq("store_id",currentStore.id).eq("is_available",true).order("name");
+ if(currentCategory!==null)query=query.eq("category_id",currentCategory);
+ const {data,error}=await query;
+ if(error){box.textContent="No se pudieron cargar los productos.";console.error(error);return}
+ allProducts=data||[];renderProducts(allProducts);
+}
+
+function renderProducts(items){
+ const box=document.getElementById("products");box.innerHTML="";
+ if(!items.length){box.textContent="No hay productos disponibles en esta sección.";return}
+ items.forEach(product=>{
+  const card=document.createElement("article");card.className="product";
+  card.onclick=()=>openDetail(product);
+  if(product.image_url){
+   const img=document.createElement("img");img.src=product.image_url;img.alt=product.name;
+   img.onerror=()=>{img.replaceWith(makePlaceholder())};
+   card.append(img);
+  }else card.append(makePlaceholder());
+
+  const plus=document.createElement("button");plus.className="plus";
+  plus.textContent="+";plus.title="Agregar una unidad";
+  plus.onclick=e=>{e.stopPropagation();addToCart(product,1)};
+  const name=document.createElement("h3");name.textContent=product.name;
+  const brand=document.createElement("p");
+  brand.textContent=[product.brand,product.presentation].filter(Boolean).join(" · ");
+  const price=document.createElement("div");price.className="price";
+  price.textContent="L "+Number(product.price).toFixed(2);
+  card.append(plus,name,brand,price);box.append(card);
+ });
+}
+
+function makePlaceholder(){
+ const div=document.createElement("div");
+ div.className="product-image-placeholder";div.textContent="🛍️";return div;
+}
+
+function openDetail(product){
+ selectedProduct=product;detailQuantity=1;
+ const box=document.getElementById("detailContent");box.innerHTML="";
+ const close=document.createElement("div");
+ if(product.image_url){
+  const img=document.createElement("img");img.className="detail-image";
+  img.src=product.image_url;img.alt=product.name;
+  img.onerror=()=>img.replaceWith(makeDetailPlaceholder());box.append(img);
+ }else box.append(makeDetailPlaceholder());
+
+ const title=document.createElement("h2");title.className="detail-title";title.textContent=product.name;
+ const brand=document.createElement("p");brand.className="subtitle";
+ brand.textContent=[product.brand,product.presentation].filter(Boolean).join(" · ");
+ const description=document.createElement("p");
+ description.textContent=product.description||"Producto disponible en "+currentStore.name+".";
+ const price=document.createElement("div");price.className="price";
+ price.textContent="L "+Number(product.price).toFixed(2);
+ const quantity=document.createElement("div");quantity.className="quantity";
+ const minus=document.createElement("button");minus.textContent="−";
+ const number=document.createElement("span");number.textContent=detailQuantity;
+ const plus=document.createElement("button");plus.textContent="+";
+ minus.onclick=()=>{if(detailQuantity>1)detailQuantity--;number.textContent=detailQuantity};
+ plus.onclick=()=>{detailQuantity++;number.textContent=detailQuantity};
+ const add=document.createElement("button");add.className="primary";add.textContent="Agregar al carrito";
+ add.onclick=()=>{addToCart(product,detailQuantity);closeDetail()};
+ quantity.append(minus,number,plus);
+ box.append(title,brand,description,price,quantity,add);
+ document.getElementById("detailOverlay").classList.add("open");
+}
+
+function makeDetailPlaceholder(){
+ const div=document.createElement("div");div.className="detail-placeholder";
+ div.textContent="🛍️";return div;
+}
+
+function closeDetail(){document.getElementById("detailOverlay").classList.remove("open")}
+
+function addToCart(product,quantity){
+ if(!currentStore)return;
+ if(!currentUser){
+  pendingCartAction={product,quantity};
+  openAuth("signup");
+  document.getElementById("authMessage").textContent="Crea tu cuenta o inicia sesión para agregar este producto.";
+  return;
+ }
+ if(cart.length && cart[0].storeId!==currentStore.id){
+  alert("No puedes mezclar pedidos de supermercados diferentes.");
+  return;
+ }
+ const found=cart.find(i=>i.id===product.id);
+ if(found)found.quantity+=quantity;
+ else cart.push({...product,quantity,storeId:currentStore.id,storeName:currentStore.name});
+ updateCart();
+}
+
+function updateCart(){
+ document.getElementById("cartCount").textContent=
+  cart.reduce((sum,item)=>sum+item.quantity,0);
+}
+
+function showCart(){
+ renderCart();
+ document.getElementById("cartOverlay").classList.add("open");
+}
+
+function closeCart(){document.getElementById("cartOverlay").classList.remove("open")}
+
+function renderCart(){
+ const items=document.getElementById("cartItems");
+ const footer=document.getElementById("cartFooter");
+ items.innerHTML="";footer.innerHTML="";
+ document.getElementById("cartStoreName").textContent=cart.length?cart[0].storeName:"";
+ if(!cart.length){
+  items.innerHTML='<div class="empty">Tu carrito está vacío.<br>¡Busca tus productos favoritos!</div>';
+  const back=document.createElement("button");back.className="primary";
+  back.textContent="Seguir comprando";back.onclick=closeCart;footer.append(back);return;
+ }
+ cart.forEach(item=>{
+  const line=document.createElement("div");line.className="cart-line";
+  const info=document.createElement("div");info.className="cart-line-info";
+  const name=document.createElement("strong");name.textContent=item.name;
+  const price=document.createElement("small");
+  price.textContent="L "+Number(item.price).toFixed(2)+" c/u";
+  info.append(name,price);
+  const controls=document.createElement("div");controls.className="mini-quantity";
+  const minus=document.createElement("button");minus.textContent="−";
+  minus.onclick=()=>changeQuantity(item.id,-1);
+  const qty=document.createElement("strong");qty.textContent=item.quantity;
+  const plus=document.createElement("button");plus.textContent="+";
+  plus.onclick=()=>changeQuantity(item.id,1);
+  controls.append(minus,qty,plus);
+  line.append(info,controls);items.append(line);
+ });
+ const total=cart.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
+ const totalBox=document.createElement("div");totalBox.className="total";
+ totalBox.textContent="Subtotal: L "+total.toFixed(2);
+ const continueButton=document.createElement("button");
+ continueButton.className="secondary";continueButton.textContent="← Seguir comprando";
+ continueButton.onclick=closeCart;
+ const checkout=document.createElement("button");
+ checkout.className="primary";checkout.textContent="Continuar al pedido";
+ checkout.onclick=()=>alert("El proceso de dirección, pago y confirmación se habilitará en la siguiente etapa.");
+ footer.append(totalBox,continueButton,checkout);
+}
+
+function changeQuantity(id,change){
+ const item=cart.find(i=>i.id===id);if(!item)return;
+ item.quantity+=change;
+ if(item.quantity<=0)cart=cart.filter(i=>i.id!==id);
+ updateCart();renderCart();
+}
+
+function openAuth(mode="signup"){
+  authMode=mode;
+  updateAuthView();
+  document.getElementById("authMessage").textContent="";
+  document.getElementById("authOverlay").classList.add("open");
+}
+function closeAuth(){document.getElementById("authOverlay").classList.remove("open")}
+function toggleAuthMode(){authMode=authMode==="signup"?"login":"signup";updateAuthView();document.getElementById("authMessage").textContent=""}
+function updateAuthView(){
+ const signup=authMode==="signup";
+ document.getElementById("authTitle").textContent=signup?"¡Crea tu cuenta para comprar!":"Bienvenido de nuevo";
+ document.getElementById("authIntro").textContent=signup?"Regístrate para agregar productos al carrito y realizar tus compras.":"Inicia sesión para continuar con tus compras.";
+ document.getElementById("signupFields").style.display=signup?"block":"none";
+ document.getElementById("authSubmit").textContent=signup?"Crear mi cuenta":"Iniciar sesión";
+ document.getElementById("authSwitch").textContent=signup?"Ya tengo una cuenta · Iniciar sesión":"No tengo cuenta · Registrarme";
+ document.getElementById("authPassword").autocomplete=signup?"new-password":"current-password";
+}
+async function submitAuth(){
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ const message=document.getElementById("authMessage");
+ const button=document.getElementById("authSubmit");
+ if(!email||!password){message.textContent="Escribe tu correo y contraseña.";return}
+ if(password.length<6){message.textContent="La contraseña debe tener al menos 6 caracteres.";return}
+ button.disabled=true;message.textContent="Procesando...";
+ try{
+  let result;
+  if(authMode==="signup"){
+   const fullName=document.getElementById("authName").value.trim();
+   const phone=document.getElementById("authPhone").value.trim();
+   if(!fullName||!phone){message.textContent="Completa tu nombre y número de teléfono.";button.disabled=false;return}
+   result=await db.auth.signUp({email,password,options:{data:{full_name:fullName,phone}}});
+  }else result=await db.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(result.data.session){
+   currentUser=result.data.user;afterAuthentication();
+  }else{
+   message.textContent="Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.";
+   pendingCartAction=null;
+  }
+ }catch(error){message.textContent=error.message||"No se pudo completar. Inténtalo de nuevo."}
+ finally{button.disabled=false}
+}
+function afterAuthentication(){
+ const name=currentUser?.user_metadata?.full_name||currentUser?.email||"Mi cuenta";
+ document.getElementById("authUserLabel").textContent="Hola, "+name;
+ const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
+ closeAuth();
+ if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
+}
+async function signOut(){
+ const {error}=await db.auth.signOut();
+ if(error){alert("No se pudo cerrar sesión: "+error.message);return}
+ currentUser=null;cart=[];updateCart();
+ document.getElementById("authUserLabel").textContent="Explora sin registrarte";
+ const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
+}
+async function initializeAuth(){
+ const {data}=await db.auth.getSession();
+ currentUser=data.session?.user||null;
+ if(currentUser)afterAuthentication();
+ db.auth.onAuthStateChange((_event,session)=>{
+  currentUser=session?.user||null;
+  if(currentUser)afterAuthentication();
+ });
+}
+
+function outsideClose(event,id){
+ if(event.target.id===id)document.getElementById(id).classList.remove("open");
+}
+
+function searchProducts(){
+ const term=document.getElementById("search").value.trim().toLowerCase();
+ if(!term){alert("Escribe el nombre del producto.");return}
+ if(!currentStore){alert("Primero selecciona un supermercado.");return}
+ const results=allProducts.filter(p=>
+  [p.name,p.brand,p.presentation,p.description].filter(Boolean)
+  .some(v=>v.toLowerCase().includes(term))
+ );
+ renderProducts(results);
+}
+
+function showStores(){
+ document.getElementById("shopSection").hidden=true;
+ document.getElementById("storeSection").hidden=false;
+ currentStore=null;currentCategory=null;
+ document.getElementById("search").value="";
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+initializeAuth();
+loadStores();
+</script>
+</body>
+</html>
+"viewport" content="width=device-width, initial-scale=1">
 <title>MandadosHN | Compras a domicilio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
