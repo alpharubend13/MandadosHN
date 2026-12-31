@@ -531,10 +531,9 @@ async function placeOrder(){
   const subtotal=cart.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
   const fullAddress=reference?address+". Referencia: "+reference:address;
   const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal,delivery_fee:0,status:"pending"};
-  if(customerLat!==null&&customerLng!==null){orderPayload.latitude=customerLat;orderPayload.longitude=customerLng;}
   const {data:order,error:orderError}=await db.from("orders").insert(orderPayload).select("id").single();
   if(orderError)throw orderError;
-  const rows=cart.map(item=>({order_id:order.id,product_id:item.id,quantity:item.quantity,unit_price:Number(item.price)}));
+  const rows=cart.map(item=>({order_id:order.id,product_id:item.id,product_name:item.name,quantity:item.quantity,unit_price:Number(item.price)}));
   const {error:itemError}=await db.from("order_items").insert(rows);
   if(itemError){errorBox.textContent="El pedido se creó, pero no se pudieron guardar sus productos. Contacta administración con el pedido "+order.id+".";console.error(itemError);return;}
   cart=[];updateCart();closeCheckout();
