@@ -155,6 +155,8 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
    <p class="auth-message" id="authMessage"></p>
    <button class="primary" id="authSubmit" onclick="submitAuth()">Crear mi cuenta</button>
    <button class="auth-switch" id="authSwitch" onclick="toggleAuthMode()">Ya tengo una cuenta · Iniciar sesión</button>
+   <button class="auth-switch" id="forgotPasswordButton" type="button" onclick="openForgotPassword()" style="display:none">¿Olvidaste tu contraseña?</button>
+   <p class="muted" id="forgotEmailHelp" style="display:none;text-align:center;margin:0">¿Olvidaste tu correo electrónico? Comunícate con atención al cliente de MandadosHN para que podamos ayudarte a recuperar el acceso.</p>
   </div>
  </section>
 </div>
@@ -203,7 +205,7 @@ let selectedProduct=null;
 let detailQuantity=1;
 let currentUser=null;
 let authMode="signup";
-let recoveryMode=false;
+let recoverySession=false;
 let pendingCartAction=null;
 let checkoutMap=null,checkoutMarker=null,customerLat=null,customerLng=null;
 let signupMap=null,signupMarker=null,signupLat=null,signupLng=null;
@@ -493,15 +495,41 @@ async function saveSignupAddress(user){
  const {error}=await db.from("customer_addresses").insert(payload);
  if(error)throw error;
 }
-function toggleAuthMode(){authMode=authMode==="signup"?"login":"signup";updateAuthView();document.getElementById("authMessage").textContent=""}
+function toggleAuthMode(){
+ authMode=(authMode==="forgot"||authMode==="reset")?"login":(authMode==="signup"?"login":"signup");
+ updateAuthView();
+ document.getElementById("authMessage").textContent="";
+}
+function openForgotPassword(){
+ authMode="forgot";
+ updateAuthView();
+ document.getElementById("authMessage").textContent="";
+ document.getElementById("authOverlay").classList.add("open");
+}
+function openPasswordRecovery(){
+ recoverySession=true;
+ authMode="reset";
+ updateAuthView();
+ document.getElementById("authPassword").value="";
+ document.getElementById("authMessage").textContent="Escribe tu nueva contraseña.";
+ document.getElementById("authOverlay").classList.add("open");
+}
 function updateAuthView(){
  const signup=authMode==="signup";
- document.getElementById("authTitle").textContent=signup?"¡Crea tu cuenta para comprar!":"Bienvenido de nuevo";
- document.getElementById("authIntro").textContent=signup?"Regístrate para agregar productos al carrito y realizar tus compras.":"Inicia sesión para continuar con tus compras.";
+ const login=authMode==="login";
+ const forgot=authMode==="forgot";
+ const reset=authMode==="reset";
+ document.getElementById("authTitle").textContent=signup?"¡Crea tu cuenta para comprar!":login?"Bienvenido de nuevo":forgot?"Recuperar contraseña":"Crear nueva contraseña";
+ document.getElementById("authIntro").textContent=signup?"Regístrate para agregar productos al carrito y realizar tus compras.":login?"Inicia sesión para continuar con tus compras.":forgot?"Escribe el correo electrónico asociado a tu cuenta y te enviaremos un enlace para recuperar tu contraseña.":"Elige una contraseña nueva para tu cuenta de MandadosHN.";
  document.getElementById("signupFields").style.display=signup?"grid":"none";
- document.getElementById("authSubmit").textContent=signup?"Crear mi cuenta":"Iniciar sesión";
- document.getElementById("authSwitch").textContent=signup?"Ya tengo una cuenta · Iniciar sesión":"No tengo cuenta · Registrarme";
- document.getElementById("authPassword").autocomplete=signup?"new-password":"current-password";
+ document.getElementById("authPassword").style.display=(forgot?"none":"block");
+ document.querySelector('label[for="authPassword"]').style.display=(forgot?"none":"block");
+ document.getElementById("authSubmit").textContent=signup?"Crear mi cuenta":login?"Iniciar sesión":forgot?"Enviar enlace de recuperación":"Guardar nueva contraseña";
+ document.getElementById("authSwitch").style.display=(forgot||reset)?"block":"block";
+ document.getElementById("authSwitch").textContent=signup?"Ya tengo una cuenta · Iniciar sesión":(forgot||reset)?"Volver a iniciar sesión":"No tengo cuenta · Registrarme";
+ document.getElementById("forgotPasswordButton").style.display=login?"block":"none";
+ document.getElementById("forgotEmailHelp").style.display=login?"block":"none";
+ document.getElementById("authPassword").autocomplete=signup||reset?"new-password":"current-password";
  if(signup&&document.getElementById("authOverlay").classList.contains("open"))setTimeout(initSignupMap,180);
 }
 async function submitAuth(){
@@ -509,7 +537,33 @@ async function submitAuth(){
  const password=document.getElementById("authPassword").value;
  const message=document.getElementById("authMessage");
  const button=document.getElementById("authSubmit");
- if(!email||!password){message.textContent="Escribe tu correo y contraseña.";return}
+ if(!email){message.textContent="Escribe tu correo electrónico.";return}
+ if(authMode==="forgot"){
+  button.disabled=true;message.textContent="Enviando enlace...";
+  try{
+   const redirectTo=window.location.origin+window.location.pathname+"?password_recovery=1";
+   const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo});
+   if(error)throw error;
+   message.textContent="Si el correo está registrado, recibirás un enlace para cambiar tu contraseña. Revisa también spam o correo no deseado.";
+  }catch(error){message.textContent=error.message||"No se pudo enviar el enlace. Inténtalo de nuevo."}
+  finally{button.disabled=false}
+  return;
+ }
+ if(authMode==="reset"){
+  if(password.length<6){message.textContent="La nueva contraseña debe tener al menos 6 caracteres.";return}
+  button.disabled=true;message.textContent="Guardando contraseña...";
+  try{
+   const {error}=await db.auth.updateUser({password});
+   if(error)throw error;
+   recoverySession=false;
+   message.textContent="¡Contraseña actualizada! Ya puedes iniciar sesión con tu nueva contraseña.";
+   authMode="login";document.getElementById("authPassword").value="";updateAuthView();
+   document.getElementById("authMessage").textContent="¡Contraseña actualizada! Ya puedes iniciar sesión.";
+  }catch(error){message.textContent=error.message||"No se pudo actualizar la contraseña. Solicita otro enlace."}
+  finally{button.disabled=false}
+  return;
+ }
+ if(!password){message.textContent="Escribe tu contraseña.";return}
  if(password.length<6){message.textContent="La contraseña debe tener al menos 6 caracteres.";return}
  button.disabled=true;message.textContent="Procesando...";
  try{
@@ -524,7 +578,6 @@ async function submitAuth(){
     full_name:fullName,phone,delivery_address:deliveryAddress,
     delivery_reference:deliveryReference,delivery_latitude:signupLat,delivery_longitude:signupLng
    }}});
-
   }else result=await db.auth.signInWithPassword({email,password});
   if(result.error)throw result.error;
   if(result.data.session){
@@ -555,9 +608,13 @@ async function initializeAuth(){
  const {data}=await db.auth.getSession();
  currentUser=data.session?.user||null;
  if(currentUser)afterAuthentication();
- db.auth.onAuthStateChange((_event,session)=>{
+ db.auth.onAuthStateChange((event,session)=>{
   currentUser=session?.user||null;
-  if(currentUser)afterAuthentication();
+  if(event==="PASSWORD_RECOVERY"){
+   openPasswordRecovery();
+   return;
+  }
+  if(currentUser&&event==="SIGNED_IN")afterAuthentication();
  });
 }
 
