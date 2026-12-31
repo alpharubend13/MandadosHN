@@ -6,6 +6,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MandadosHN | Compras a domicilio</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#183153}
@@ -62,6 +64,7 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
 .secondary{background:#e1edfa;color:#0756a5;width:100%;margin-bottom:10px}
 .empty{text-align:center;padding:25px;color:#64748b}
 .auth-form{display:grid;gap:11px;margin-top:16px}.auth-form label{font-size:13px;font-weight:bold}.auth-form input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}.auth-message{font-size:14px;color:#0756a5;min-height:18px}.auth-switch{background:transparent;color:#0756a5;width:100%}
+.checkout-form{display:grid;gap:10px;margin-top:14px}.checkout-form input,.checkout-form textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.map-box{height:280px;border-radius:12px;border:1px solid #cbd5e1;overflow:hidden;margin:12px 0}.muted{font-size:13px;color:#64748b}.location-actions{display:flex;gap:8px;flex-wrap:wrap}.location-actions button{flex:1}.checkout-error{color:#b91c1c;font-size:13px;min-height:18px}
 @media(max-width:600px){
  .hero h1{font-size:26px}
  .hero{padding:30px 6%}
@@ -150,6 +153,26 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
  </section>
 </div>
 
+<!-- DIRECCION Y CONFIRMACION DEL PEDIDO -->
+<div class="overlay" id="checkoutOverlay" onclick="outsideClose(event,'checkoutOverlay')">
+ <section class="panel">
+  <button class="close" onclick="closeCheckout()">×</button>
+  <h2>📍 Confirma tu dirección</h2>
+  <p class="subtitle">Comprueba dónde quieres recibir tu pedido. Puedes mover el marcador para ajustar el punto.</p>
+  <div class="location-actions"><button type="button" class="secondary" onclick="locateCustomer()">Usar mi ubicación actual</button></div>
+  <div id="checkoutMap" class="map-box" aria-label="Mapa para seleccionar dirección"></div>
+  <div class="checkout-form">
+   <label for="deliveryAddress"><b>Dirección de entrega</b></label>
+   <textarea id="deliveryAddress" rows="2" placeholder="Barrio, colonia, calle, referencias..."></textarea>
+   <label for="deliveryReference"><b>Referencia (opcional)</b></label>
+   <input id="deliveryReference" placeholder="Casa color..., portón..., punto de referencia">
+   <p class="muted" id="locationStatus">Puedes escribir tu dirección o seleccionar tu ubicación en el mapa.</p>
+   <p class="checkout-error" id="checkoutError"></p>
+   <button class="primary" id="placeOrderButton" onclick="placeOrder()">Confirmar pedido</button>
+  </div>
+ </section>
+</div>
+
 <!-- CARRITO -->
 <div class="overlay" id="cartOverlay" onclick="outsideClose(event,'cartOverlay')">
  <section class="panel">
@@ -175,6 +198,7 @@ let detailQuantity=1;
 let currentUser=null;
 let authMode="signup";
 let pendingCartAction=null;
+let checkoutMap=null,checkoutMarker=null,customerLat=null,customerLng=null;
 
 async function loadStores(){
  const box=document.getElementById("stores");
@@ -374,7 +398,7 @@ function renderCart(){
  continueButton.onclick=closeCart;
  const checkout=document.createElement("button");
  checkout.className="primary";checkout.textContent="Continuar al pedido";
- checkout.onclick=()=>alert("El proceso de dirección, pago y confirmación se habilitará en la siguiente etapa.");
+ checkout.onclick=()=>openCheckout();
  footer.append(totalBox,continueButton,checkout);
 }
 
@@ -448,6 +472,75 @@ async function initializeAuth(){
   currentUser=session?.user||null;
   if(currentUser)afterAuthentication();
  });
+}
+
+function openCheckout(){
+ if(!currentUser){pendingCartAction=null;closeCart();openAuth("login");document.getElementById("authMessage").textContent="Inicia sesión para confirmar tu pedido.";return;}
+ if(!cart.length)return;
+ closeCart();
+ document.getElementById("checkoutError").textContent="";
+ document.getElementById("checkoutOverlay").classList.add("open");
+ setTimeout(()=>{
+  if(!checkoutMap){
+   checkoutMap=L.map("checkoutMap").setView([15.825, -87.94],13);
+   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(checkoutMap);
+   checkoutMap.on("click",e=>setCustomerPoint(e.latlng.lat,e.latlng.lng,true));
+  }
+  checkoutMap.invalidateSize();
+ },150);
+}
+function closeCheckout(){document.getElementById("checkoutOverlay").classList.remove("open")}
+function setCustomerPoint(lat,lng,reverse){
+ customerLat=Number(lat);customerLng=Number(lng);
+ if(checkoutMarker)checkoutMarker.setLatLng([customerLat,customerLng]);
+ else checkoutMarker=L.marker([customerLat,customerLng],{draggable:true}).addTo(checkoutMap);
+ checkoutMarker.off("dragend").on("dragend",()=>{const p=checkoutMarker.getLatLng();setCustomerPoint(p.lat,p.lng,true)});
+ checkoutMap.setView([customerLat,customerLng],16);
+ document.getElementById("locationStatus").textContent="Ubicación seleccionada. Latitud: "+customerLat.toFixed(6)+", longitud: "+customerLng.toFixed(6);
+ if(reverse)reverseGeocode(customerLat,customerLng);
+}
+async function reverseGeocode(lat,lng){
+ const status=document.getElementById("locationStatus");
+ status.textContent="Buscando dirección aproximada...";
+ try{
+  const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+encodeURIComponent(lat)+"&lon="+encodeURIComponent(lng));
+  if(!r.ok)throw new Error("No se pudo consultar la dirección");
+  const data=await r.json();
+  if(data.display_name&&!document.getElementById("deliveryAddress").value.trim())document.getElementById("deliveryAddress").value=data.display_name;
+  status.textContent="Punto seleccionado en el mapa. Verifica y completa la dirección.";
+ }catch(e){status.textContent="Punto seleccionado. Escribe la dirección manualmente si es necesario."}
+}
+function locateCustomer(){
+ const status=document.getElementById("locationStatus");
+ if(!navigator.geolocation){status.textContent="Este navegador no permite geolocalización.";return;}
+ status.textContent="Solicitando permiso de ubicación...";
+ navigator.geolocation.getCurrentPosition(pos=>setCustomerPoint(pos.coords.latitude,pos.coords.longitude,true),err=>{
+  status.textContent=err.code===1?"Permite el acceso a la ubicación o selecciona el punto manualmente.":"No pudimos obtener tu ubicación. Selecciona el punto en el mapa.";
+ },{enableHighAccuracy:true,timeout:15000,maximumAge:30000});
+}
+async function placeOrder(){
+ const address=document.getElementById("deliveryAddress").value.trim();
+ const reference=document.getElementById("deliveryReference").value.trim();
+ const errorBox=document.getElementById("checkoutError");
+ const button=document.getElementById("placeOrderButton");
+ if(!address){errorBox.textContent="Escribe o confirma la dirección de entrega.";return;}
+ if(!currentUser){errorBox.textContent="Tu sesión terminó. Inicia sesión nuevamente.";return;}
+ if(!cart.length){errorBox.textContent="El carrito está vacío.";return;}
+ button.disabled=true;button.textContent="Guardando pedido...";errorBox.textContent="";
+ try{
+  const subtotal=cart.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
+  const fullAddress=reference?address+". Referencia: "+reference:address;
+  const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal,delivery_fee:0,status:"pending"};
+  if(customerLat!==null&&customerLng!==null){orderPayload.latitude=customerLat;orderPayload.longitude=customerLng;}
+  const {data:order,error:orderError}=await db.from("orders").insert(orderPayload).select("id").single();
+  if(orderError)throw orderError;
+  const rows=cart.map(item=>({order_id:order.id,product_id:item.id,quantity:item.quantity,unit_price:Number(item.price)}));
+  const {error:itemError}=await db.from("order_items").insert(rows);
+  if(itemError){errorBox.textContent="El pedido se creó, pero no se pudieron guardar sus productos. Contacta administración con el pedido "+order.id+".";console.error(itemError);return;}
+  cart=[];updateCart();closeCheckout();
+  alert("¡Pedido recibido! Tu número de pedido es "+order.id+". La administración podrá revisarlo.");
+ }catch(e){console.error(e);errorBox.textContent="No se pudo guardar el pedido: "+(e.message||"revisa la conexión y los permisos de Supabase");}
+ finally{button.disabled=false;button.textContent="Confirmar pedido";}
 }
 
 function outsideClose(event,id){
