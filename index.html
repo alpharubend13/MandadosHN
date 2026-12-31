@@ -11,6 +11,7 @@
 body{margin:0;font-family:Arial,sans-serif;background:#f3f6fb;color:#183153}
 button{cursor:pointer;border:0;border-radius:9px;padding:11px 15px;font-weight:bold}
 header{background:#0756a5;color:white;padding:16px 6%;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.header-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.header-actions button{background:#f2c230;color:#183153}.auth-user{font-size:13px;color:white}
 .logo{font-size:25px;font-weight:bold}
 .hero{background:linear-gradient(120deg,#0756a5,#168bd2);color:white;padding:38px 7%}
 .hero h1{margin:0 0 10px;font-size:32px}
@@ -60,6 +61,7 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
 .total{font-size:21px;font-weight:bold;text-align:right;margin:18px 0}
 .secondary{background:#e1edfa;color:#0756a5;width:100%;margin-bottom:10px}
 .empty{text-align:center;padding:25px;color:#64748b}
+.auth-form{display:grid;gap:11px;margin-top:16px}.auth-form label{font-size:13px;font-weight:bold}.auth-form input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}.auth-message{font-size:14px;color:#0756a5;min-height:18px}.auth-switch{background:transparent;color:#0756a5;width:100%}
 @media(max-width:600px){
  .hero h1{font-size:26px}
  .hero{padding:30px 6%}
@@ -125,6 +127,26 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
  </section>
 </div>
 
+<!-- CUENTA DEL CLIENTE -->
+<div class="overlay" id="authOverlay" onclick="outsideClose(event,'authOverlay')">
+ <section class="panel">
+  <button class="close" onclick="closeAuth()">×</button>
+  <h2 id="authTitle">¡Crea tu cuenta para comprar!</h2>
+  <p class="subtitle" id="authIntro">Puedes explorar los supermercados sin registrarte. Para agregar productos necesitas una cuenta.</p>
+  <div class="auth-form">
+   <div id="signupFields">
+    <label for="authName">Nombre completo</label><input id="authName" autocomplete="name" placeholder="Tu nombre completo">
+    <label for="authPhone">Número de teléfono</label><input id="authPhone" type="tel" autocomplete="tel" placeholder="Ej. 98765432">
+   </div>
+   <label for="authEmail">Correo electrónico</label><input id="authEmail" type="email" autocomplete="email" placeholder="tu correo electrónico">
+   <label for="authPassword">Contraseña</label><input id="authPassword" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres">
+   <p class="auth-message" id="authMessage"></p>
+   <button class="primary" id="authSubmit" onclick="submitAuth()">Crear mi cuenta</button>
+   <button class="auth-switch" id="authSwitch" onclick="toggleAuthMode()">Ya tengo una cuenta · Iniciar sesión</button>
+  </div>
+ </section>
+</div>
+
 <!-- CARRITO -->
 <div class="overlay" id="cartOverlay" onclick="outsideClose(event,'cartOverlay')">
  <section class="panel">
@@ -147,6 +169,9 @@ let allProducts=[];
 let cart=[];
 let selectedProduct=null;
 let detailQuantity=1;
+let currentUser=null;
+let authMode="signup";
+let pendingCartAction=null;
 
 async function loadStores(){
  const box=document.getElementById("stores");
@@ -351,6 +376,73 @@ function changeQuantity(id,change){
  updateCart();renderCart();
 }
 
+function openAuth(mode="signup"){
+  authMode=mode;
+  updateAuthView();
+  document.getElementById("authMessage").textContent="";
+  document.getElementById("authOverlay").classList.add("open");
+}
+function closeAuth(){document.getElementById("authOverlay").classList.remove("open")}
+function toggleAuthMode(){authMode=authMode==="signup"?"login":"signup";updateAuthView();document.getElementById("authMessage").textContent=""}
+function updateAuthView(){
+ const signup=authMode==="signup";
+ document.getElementById("authTitle").textContent=signup?"¡Crea tu cuenta para comprar!":"Bienvenido de nuevo";
+ document.getElementById("authIntro").textContent=signup?"Regístrate para agregar productos al carrito y realizar tus compras.":"Inicia sesión para continuar con tus compras.";
+ document.getElementById("signupFields").style.display=signup?"block":"none";
+ document.getElementById("authSubmit").textContent=signup?"Crear mi cuenta":"Iniciar sesión";
+ document.getElementById("authSwitch").textContent=signup?"Ya tengo una cuenta · Iniciar sesión":"No tengo cuenta · Registrarme";
+ document.getElementById("authPassword").autocomplete=signup?"new-password":"current-password";
+}
+async function submitAuth(){
+ const email=document.getElementById("authEmail").value.trim();
+ const password=document.getElementById("authPassword").value;
+ const message=document.getElementById("authMessage");
+ const button=document.getElementById("authSubmit");
+ if(!email||!password){message.textContent="Escribe tu correo y contraseña.";return}
+ if(password.length<6){message.textContent="La contraseña debe tener al menos 6 caracteres.";return}
+ button.disabled=true;message.textContent="Procesando...";
+ try{
+  let result;
+  if(authMode==="signup"){
+   const fullName=document.getElementById("authName").value.trim();
+   const phone=document.getElementById("authPhone").value.trim();
+   if(!fullName||!phone){message.textContent="Completa tu nombre y número de teléfono.";button.disabled=false;return}
+   result=await db.auth.signUp({email,password,options:{data:{full_name:fullName,phone}}});
+  }else result=await db.auth.signInWithPassword({email,password});
+  if(result.error)throw result.error;
+  if(result.data.session){
+   currentUser=result.data.user;afterAuthentication();
+  }else{
+   message.textContent="Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.";
+   pendingCartAction=null;
+  }
+ }catch(error){message.textContent=error.message||"No se pudo completar. Inténtalo de nuevo."}
+ finally{button.disabled=false}
+}
+function afterAuthentication(){
+ const name=currentUser?.user_metadata?.full_name||currentUser?.email||"Mi cuenta";
+ document.getElementById("authUserLabel").textContent="Hola, "+name;
+ const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
+ closeAuth();
+ if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
+}
+async function signOut(){
+ const {error}=await db.auth.signOut();
+ if(error){alert("No se pudo cerrar sesión: "+error.message);return}
+ currentUser=null;cart=[];updateCart();
+ document.getElementById("authUserLabel").textContent="Explora sin registrarte";
+ const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
+}
+async function initializeAuth(){
+ const {data}=await db.auth.getSession();
+ currentUser=data.session?.user||null;
+ if(currentUser)afterAuthentication();
+ db.auth.onAuthStateChange((_event,session)=>{
+  currentUser=session?.user||null;
+  if(currentUser)afterAuthentication();
+ });
+}
+
 function outsideClose(event,id){
  if(event.target.id===id)document.getElementById(id).classList.remove("open");
 }
@@ -374,6 +466,7 @@ function showStores(){
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
+initializeAuth();
 loadStores();
 </script>
 </body>
