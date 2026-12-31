@@ -1,5 +1,4 @@
--- MandadosHN: flujo libre de aceptación/rechazo por transportistas.
--- Ejecutar en Supabase SQL Editor. No asigna pedidos desde administración.
+-- MandadosHN: flujo de transportistas con aceptación voluntaria.
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS assigned_driver_id UUID REFERENCES auth.users(id);
 ALTER TABLE public.orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ;
 
@@ -18,8 +17,41 @@ ON public.orders FOR SELECT TO authenticated
 USING (
   (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' = 'driver'
   AND (
-    (status = 'pending' AND assigned_driver_id IS NULL)
-    OR assigned_driver_id = (SELECT auth.uid())
+    assigned_driver_id = (SELECT auth.uid())
+    OR (
+      status = 'pending' AND assigned_driver_id IS NULL
+      AND NOT EXISTS (
+        SELECT 1 FROM public.driver_order_declines d
+        WHERE d.order_id = orders.id AND d.driver_id = (SELECT auth.uid())
+      )
+    )
+  )
+);
+
+DROP POLICY IF EXISTS "mandados_driver_read_own_declines" ON public.driver_order_declines;
+CREATE POLICY "mandados_driver_read_own_declines"
+ON public.driver_order_declines FOR SELECT TO authenticated
+USING (driver_id = (SELECT auth.uid()));
+
+DROP POLICY IF EXISTS "mandados_driver_read_assigned_profiles" ON public.profiles;
+CREATE POLICY "mandados_driver_read_assigned_profiles"
+ON public.profiles FOR SELECT TO authenticated
+USING (
+  (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' = 'driver'
+  AND EXISTS (
+    SELECT 1 FROM public.orders o
+    WHERE o.customer_id = profiles.id AND o.assigned_driver_id = (SELECT auth.uid())
+  )
+);
+
+DROP POLICY IF EXISTS "mandados_driver_read_assigned_items" ON public.order_items;
+CREATE POLICY "mandados_driver_read_assigned_items"
+ON public.order_items FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.orders o
+    WHERE o.id = order_items.order_id
+      AND o.assigned_driver_id = (SELECT auth.uid())
   )
 );
 
@@ -46,8 +78,8 @@ BEGIN
   END IF;
   SELECT id INTO found_id FROM public.orders WHERE id=p_order_id AND status='pending' AND assigned_driver_id IS NULL;
   IF found_id IS NULL THEN RETURN FALSE; END IF;
-  INSERT INTO public.driver_order_declines(order_id,driver_id) VALUES(p_order_id,(SELECT auth.uid()))
-  ON CONFLICT(order_id,driver_id) DO NOTHING;
+  INSERT INTO public.driver_order_declines(order_id,driver_id)
+  VALUES(p_order_id,(SELECT auth.uid())) ON CONFLICT(order_id,driver_id) DO NOTHING;
   RETURN TRUE;
 END; $$;
 
@@ -55,7 +87,9 @@ CREATE OR REPLACE FUNCTION public.driver_start_delivery(p_order_id BIGINT)
 RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE changed_id BIGINT;
 BEGIN
-  IF (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' IS DISTINCT FROM 'driver' THEN RAISE EXCEPTION 'No tienes permisos de transportista'; END IF;
+  IF (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' IS DISTINCT FROM 'driver' THEN
+    RAISE EXCEPTION 'No tienes permisos de transportista';
+  END IF;
   UPDATE public.orders SET status='on_the_way'
   WHERE id=p_order_id AND assigned_driver_id=(SELECT auth.uid()) AND status='accepted'
   RETURNING id INTO changed_id;
@@ -66,7 +100,9 @@ CREATE OR REPLACE FUNCTION public.driver_confirm_delivery(p_order_id BIGINT)
 RETURNS BOOLEAN LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
 DECLARE changed_id BIGINT;
 BEGIN
-  IF (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' IS DISTINCT FROM 'driver' THEN RAISE EXCEPTION 'No tienes permisos de transportista'; END IF;
+  IF (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' IS DISTINCT FROM 'driver' THEN
+    RAISE EXCEPTION 'No tienes permisos de transportista';
+  END IF;
   UPDATE public.orders SET status='delivered', delivered_at=NOW()
   WHERE id=p_order_id AND assigned_driver_id=(SELECT auth.uid()) AND status='on_the_way'
   RETURNING id INTO changed_id;
