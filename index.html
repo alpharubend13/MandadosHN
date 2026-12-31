@@ -404,15 +404,18 @@ function renderCart(){
   const units=group.reduce((sum,i)=>sum+i.quantity,0);
   const subtotal=group.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
   const fee=getBuyerFee(units);
+  const platformFee=20;
   const unitsLine=document.createElement("p");unitsLine.className="muted";
   unitsLine.textContent="Unidades en este supermercado: "+units;section.append(unitsLine);
   const feeLine=document.createElement("p");feeLine.style.cssText="margin:8px 0;font-weight:bold;color:#0756a5";
   feeLine.textContent=fee===null?"Tarifa comprador/chofer: pendiente (más de 40 unidades)":"Tarifa comprador/chofer: L "+fee;
   section.append(feeLine);
+  const platformLine=document.createElement("p");platformLine.style.cssText="margin:8px 0";
+  platformLine.textContent="Uso de plataforma: L "+platformFee.toFixed(2);section.append(platformLine);
   const subtotalLine=document.createElement("p");subtotalLine.style.cssText="margin:8px 0";
   subtotalLine.textContent="Subtotal de productos: L "+subtotal.toFixed(2);section.append(subtotalLine);
   const total=document.createElement("p");total.className="total";
-  total.textContent=fee===null?"Total: pendiente de tarifa":"Total con comprador/chofer: L "+(subtotal+fee).toFixed(2);section.append(total);
+  total.textContent=fee===null?"Total: pendiente de tarifa":"Total del pedido: L "+(subtotal+fee+platformFee).toFixed(2);section.append(total);
   const checkout=document.createElement("button");checkout.className="primary";
   checkout.textContent="Hacer pedido en "+group[0].storeName;
   checkout.disabled=fee===null;
@@ -619,7 +622,8 @@ async function placeOrder(){
  try{
   const subtotal=storeItems.reduce((sum,i)=>sum+Number(i.price)*i.quantity,0);
   const fullAddress=reference?address+". Referencia: "+reference:address;
-  const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal+buyerFee,delivery_fee:buyerFee,status:"pending"};
+  const platformFee=20;
+  const orderPayload={customer_id:currentUser.id,store_id:currentStore.id,delivery_address:fullAddress,total:subtotal+buyerFee+platformFee,delivery_fee:buyerFee,platform_fee:platformFee,status:"pending"};
   const {data:order,error:orderError}=await db.from("orders").insert(orderPayload).select("id").single();
   if(orderError)throw orderError;
   const rows=storeItems.map(item=>({order_id:order.id,product_id:item.id,product_name:item.name,quantity:item.quantity,unit_price:Number(item.price)}));
