@@ -28,7 +28,7 @@
 </main>
 <script>
 const SUPABASE_URL="https://jhpjqtxledmefbxauiho.supabase.co";
-const SUPABASE_KEY="sb_publishable_7Mm7RjfGf_xuBNr-yHO0Ew_RWnWg2hW";
+const SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpocGpxdHhsZWRtZWZieGF1aWhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1OTE0NjQsImV4cCI6MjExNDE2NzQ2NH0.HNeYL5NqoSsBBIPozDjkThc8xjaDANqWX0cSIXVCQ1Q";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let orders=[],storesById=new Map(),profilesById=new Map(),itemsByOrder=new Map(),currentUser=null,authCheckInProgress=false;
 const statusLabels={pending:"Pendiente",accepted:"Aceptado",preparing:"En preparación",on_the_way:"En camino",delivered:"Entregado",cancelled:"Cancelado"};
