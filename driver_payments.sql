@@ -127,3 +127,36 @@ REVOKE ALL ON FUNCTION public.admin_driver_payment_summary() FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.admin_register_driver_payment(UUID,NUMERIC,TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.admin_driver_payment_summary() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_register_driver_payment(UUID,NUMERIC,TEXT) TO authenticated;
+
+-- Resumen privado de pagos para que cada repartidor vea sus propias cifras.
+CREATE OR REPLACE FUNCTION public.driver_my_payment_summary()
+RETURNS TABLE (
+  deliveries_completed BIGINT,
+  earned_total NUMERIC,
+  paid_total NUMERIC,
+  pending_total NUMERIC
+)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+DECLARE driver_uuid UUID;
+BEGIN
+  IF (SELECT auth.jwt()) -> 'app_metadata' ->> 'role' IS DISTINCT FROM 'driver' THEN
+    RAISE EXCEPTION 'Solo un repartidor puede consultar su propio resumen';
+  END IF;
+  driver_uuid := (SELECT auth.uid());
+  RETURN QUERY
+  WITH earned AS (
+    SELECT COUNT(*)::BIGINT AS delivery_count,
+           COALESCE(SUM(o.driver_earning),0)::NUMERIC AS amount
+    FROM public.orders o
+    WHERE o.assigned_driver_id=driver_uuid AND o.status='delivered'
+  ), paid AS (
+    SELECT COALESCE(SUM(p.amount),0)::NUMERIC AS amount
+    FROM public.driver_payments p WHERE p.driver_id=driver_uuid
+  )
+  SELECT earned.delivery_count, earned.amount, paid.amount,
+         GREATEST(earned.amount-paid.amount,0)::NUMERIC
+  FROM earned CROSS JOIN paid;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.driver_my_payment_summary() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.driver_my_payment_summary() TO authenticated;
