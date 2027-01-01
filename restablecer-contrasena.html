@@ -22,7 +22,7 @@
 <div id="message" class="muted">Validando el enlace de recuperación…</div>
 </main>
 <script>
-const db=window.supabase.createClient("https://jhpjqtxledmefbxauiho.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpocGpxdHhsZWRtZWZieGF1aWhvIiwiaWF0IjoxNzk4NTkxNDY0LCJleHAiOjIxMTQxNjc0NjR9.HNeYL5NqoSsBBIPozDjkThc8xjaDANqWX0cSIXVCQ1Q");
+const db=window.supabase.createClient("https://jhpjqtxledmefbxauiho.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpocGpxdHhsZWRtZWZieGF1aWhvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg1OTE0NjQsImV4cCI6MjExNDE2NzQ2NH0.HNeYL5NqoSsBBIPozDjkThc8xjaDANqWX0cSIXVCQ1Q");
 const form=document.getElementById("form"),message=document.getElementById("message"),save=document.getElementById("save");
 function show(t,kind){message.className="msg "+(kind||"");message.textContent=t}
 (async()=>{try{const url=new URL(location.href);const code=url.searchParams.get("code");if(code){const {error}=await db.auth.exchangeCodeForSession(code);if(error)throw error}const {data,error}=await db.auth.getSession();if(error)throw error;if(!data.session){throw new Error("El enlace no es válido o ha vencido. Solicita otro desde el panel de administración.")}const {data:userData,error:userError}=await db.auth.getUser();if(userError)throw userError;if(userData.user?.app_metadata?.role!=="admin")throw new Error("Este enlace no corresponde a una cuenta administradora.");save.disabled=false;show("Enlace validado. Ya puedes establecer tu contraseña.","success")}catch(e){show(e.message||"No se pudo validar el enlace.","error")}})();
