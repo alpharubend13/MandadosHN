@@ -64,6 +64,15 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
 .empty{text-align:center;padding:25px;color:#64748b}
 .auth-form{display:grid;gap:11px;margin-top:16px}.auth-form label{font-size:13px;font-weight:bold}.auth-form input{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font-size:15px}.auth-message{font-size:14px;color:#0756a5;min-height:18px}.auth-switch{background:transparent;color:#0756a5;width:100%}
 .checkout-form{display:grid;gap:10px;margin-top:14px}.checkout-form input,.checkout-form textarea{width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}.map-box{height:280px;border-radius:12px;border:1px solid #cbd5e1;overflow:hidden;margin:12px 0}.muted{font-size:13px;color:#64748b}.location-actions{display:flex;gap:8px;flex-wrap:wrap}.location-actions button{flex:1}.checkout-error{color:#b91c1c;font-size:13px;min-height:18px}
+ .orders-section{background:#fff;border:1px solid #dbe5ef;border-radius:14px;padding:18px;margin:24px 0}
+ .order-card{border:1px solid #dbe5ef;border-radius:12px;padding:15px;margin:12px 0}
+ .order-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+ .order-status{display:inline-block;background:#e1edfa;color:#0756a5;padding:7px 11px;border-radius:20px;font-size:13px;font-weight:bold}
+ .order-steps{display:flex;gap:6px;margin:14px 0}
+ .order-step{height:6px;flex:1;border-radius:5px;background:#e2e8f0}
+ .order-step.done{background:#168bd2}
+ .order-items{color:#475569;font-size:14px;line-height:1.6}
+ .orders-empty{padding:15px;color:#64748b;background:#f8fafc;border-radius:9px}
 @media(max-width:600px){
  .hero h1{font-size:26px}
  .hero{padding:30px 6%}
@@ -116,6 +125,11 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
  </section>
 
  
+  <section id="myOrdersSection" class="orders-section" hidden>
+   <div class="order-top"><div><h2 style="margin:0">Mis pedidos</h2><p class="subtitle" style="margin:6px 0 0">Consulta el avance de tus compras.</p></div><button class="back" style="margin:0" onclick="loadCustomerOrders()">↻ Actualizar</button></div>
+   <div id="customerOrders"><div class="orders-empty">Inicia sesión para consultar tus pedidos.</div></div>
+  </section>
+
 </main>
 
 <button class="cart" onclick="showCart()">🛒 Carrito (<span id="cartCount">0</span>)</button>
@@ -613,14 +627,51 @@ async function afterAuthentication(){
  userLabel.hidden=false;
  const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
  closeAuth();
+ document.getElementById('myOrdersSection').hidden=false;
+ await loadCustomerOrders();
+ subscribeCustomerOrders();
  if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
 }
 async function signOut(){
  const {error}=await db.auth.signOut();
  if(error){alert("No se pudo cerrar sesión: "+error.message);return}
  currentUser=null;cart=[];updateCart();
+ document.getElementById('myOrdersSection').hidden=true;
+ document.getElementById('customerOrders').innerHTML='<div class="orders-empty">Inicia sesión para consultar tus pedidos.</div>';
+ if(customerOrdersChannel){db.removeChannel(customerOrdersChannel);customerOrdersChannel=null;}
  const userLabel=document.getElementById("authUserLabel");userLabel.textContent="";userLabel.title="";userLabel.hidden=true;
  const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
+}
+let customerOrdersChannel=null;
+const orderStatusInfo={pending:{label:"Pedido recibido · Buscando repartidor",step:0,description:"Tu pedido fue registrado y está pendiente de asignación."},accepted:{label:"Repartidor asignado",step:1,description:"Un repartidor aceptó tu pedido."},on_the_way:{label:"En camino",step:2,description:"El repartidor inició la entrega."},delivered:{label:"Pedido entregado",step:3,description:"La entrega fue confirmada."},cancelled:{label:"Pedido cancelado",step:0,description:"Este pedido fue cancelado."}};
+async function loadCustomerOrders(){
+ const box=document.getElementById("customerOrders");
+ if(!currentUser){box.innerHTML='<div class="orders-empty">Inicia sesión para consultar tus pedidos.</div>';return;}
+ box.innerHTML='<div class="orders-empty">Cargando tus pedidos...</div>';
+ try{
+  const {data:orders,error}=await db.from("orders").select("id,store_id,total,status,delivery_address,created_at,delivered_at").eq("customer_id",currentUser.id).order("created_at",{ascending:false}).limit(30);
+  if(error)throw error;
+  if(!orders?.length){box.innerHTML='<div class="orders-empty">Todavía no tienes pedidos. Cuando confirmes una compra aparecerá aquí.</div>';return;}
+  const storeIds=[...new Set(orders.map(o=>o.store_id).filter(v=>v!==null))];
+  const {data:stores,error:storeError}=storeIds.length?await db.from("stores").select("id,name").in("id",storeIds):{data:[],error:null};
+  if(storeError)throw storeError;
+  const storeMap=new Map((stores||[]).map(s=>[String(s.id),s.name]));
+  const ids=orders.map(o=>o.id);
+  const {data:items,error:itemError}=await db.from("order_items").select("order_id,product_name,quantity").in("order_id",ids);
+  if(itemError)throw itemError;
+  box.innerHTML=orders.map(o=>{
+   const info=orderStatusInfo[o.status]||{label:o.status||"Estado pendiente",step:0,description:"El estado se actualizará cuando avance tu pedido."};
+   const steps=[0,1,2,3].map(n=>'<span class="order-step '+(n<=info.step?'done':'')+'"></span>').join("");
+   const lines=(items||[]).filter(i=>String(i.order_id)===String(o.id)).map(i=>'<div>• '+esc(i.product_name)+' × '+esc(i.quantity)+'</div>').join("");
+   return '<article class="order-card"><div class="order-top"><strong>Pedido #'+esc(o.id)+'</strong><span class="order-status">'+esc(info.label)+'</span></div><div class="order-steps">'+steps+'</div><p>'+esc(info.description)+'</p><p><b>Supermercado:</b> '+esc(storeMap.get(String(o.store_id))||"No disponible")+'</p><div class="order-items"><b>Productos:</b>'+(lines||'<div>Detalle no disponible.</div>')+'</div><p><b>Total:</b> L '+Number(o.total||0).toFixed(2)+'</p><p class="muted"><b>Dirección:</b> '+esc(o.delivery_address||"No disponible")+'</p><p class="muted">Pedido realizado: '+(o.created_at?esc(new Date(o.created_at).toLocaleString("es-HN")):"Fecha no disponible")+'</p>'+(o.delivered_at?'<p class="muted">Entregado: '+esc(new Date(o.delivered_at).toLocaleString("es-HN"))+'</p>':'')+'</article>';
+  }).join("");
+ }catch(e){console.error("Error al cargar pedidos del cliente:",e);box.innerHTML='<div class="orders-empty">No se pudieron cargar tus pedidos: '+esc(e.message||"error de conexión")+'</div>';}
+}
+function subscribeCustomerOrders(){
+ if(!currentUser)return;
+ if(customerOrdersChannel){db.removeChannel(customerOrdersChannel);customerOrdersChannel=null;}
+ const userId=currentUser.id;
+ customerOrdersChannel=db.channel("customer-orders-"+userId).on("postgres_changes",{event:"*",schema:"public",table:"orders",filter:"customer_id=eq."+userId},()=>loadCustomerOrders()).subscribe();
 }
 async function initializeAuth(){
  const {data}=await db.auth.getSession();
