@@ -636,8 +636,10 @@ async function submitAuth(){
   }
   if(result.data.session){
    currentUser=result.data.user;
-   try{await saveSignupAddress(currentUser)}catch(saveError){console.error("No se pudo guardar la dirección de registro:",saveError);message.textContent="Tu cuenta se creó, pero no se pudo guardar la dirección. Comprueba que customer_addresses esté expuesta en la API de Supabase.";return;}
-   try{await saveCustomerProfile(currentUser)}catch(profileError){console.error("No se pudo guardar el perfil del cliente:",profileError)}
+   if(authMode==="signup"){
+    try{await saveSignupAddress(currentUser)}catch(saveError){console.error("No se pudo guardar la dirección de registro:",saveError);message.textContent="Tu cuenta se creó, pero no se pudo guardar la dirección. Comprueba que customer_addresses esté expuesta en la API de Supabase.";return;}
+    try{await saveCustomerProfile(currentUser)}catch(profileError){console.error("No se pudo guardar el perfil del cliente:",profileError)}
+   }
    afterAuthentication();
   }else{
    message.textContent="Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.";
@@ -647,8 +649,6 @@ async function submitAuth(){
  finally{button.disabled=false}
 }
 async function afterAuthentication(){
- try{await saveSignupAddress(currentUser)}catch(e){console.error("No se pudo guardar la dirección de registro:",e)}
- try{await saveCustomerProfile(currentUser)}catch(e){console.error("No se pudo guardar el perfil del cliente:",e)}
  const userLabel=document.getElementById("authUserLabel");
  const displayName=(currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email||"Mi cuenta").trim();
  userLabel.textContent=displayName;
