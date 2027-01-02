@@ -651,9 +651,12 @@ async function submitAuth(){
 async function afterAuthentication(){
  const userLabel=document.getElementById("authUserLabel");
  const displayName=(currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email||"Mi cuenta").trim();
- userLabel.textContent=displayName;
- userLabel.title=currentUser?.email||displayName;
- userLabel.hidden=false;
+ // El nombre junto al botón es opcional en algunas versiones del encabezado.
+ if(userLabel){
+  userLabel.textContent=displayName;
+  userLabel.title=currentUser?.email||displayName;
+  userLabel.hidden=false;
+ }
  const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
  closeAuth();
  document.getElementById("menuCustomerName").textContent=displayName;
@@ -672,7 +675,7 @@ async function signOut(){
  closeCustomerMenu();
  document.getElementById('customerOrders').innerHTML='<div class="orders-empty">Inicia sesión para consultar tus pedidos.</div>';
  if(customerOrdersChannel){db.removeChannel(customerOrdersChannel);customerOrdersChannel=null;}
- const userLabel=document.getElementById("authUserLabel");userLabel.textContent="";userLabel.title="";userLabel.hidden=true;
+ const userLabel=document.getElementById("authUserLabel");if(userLabel){userLabel.textContent="";userLabel.title="";userLabel.hidden=true;}
  const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
 }
 function openCustomerMenu(){
