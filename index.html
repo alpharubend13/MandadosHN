@@ -640,7 +640,7 @@ async function submitAuth(){
     try{await saveSignupAddress(currentUser)}catch(saveError){console.error("No se pudo guardar la dirección de registro:",saveError);message.textContent="Tu cuenta se creó, pero no se pudo guardar la dirección. Comprueba que customer_addresses esté expuesta en la API de Supabase.";return;}
     try{await saveCustomerProfile(currentUser)}catch(profileError){console.error("No se pudo guardar el perfil del cliente:",profileError)}
    }
-   afterAuthentication();
+   await afterAuthentication();
   }else{
    message.textContent="Cuenta creada. Revisa tu correo para confirmar la cuenta y luego inicia sesión.";
    pendingCartAction=null;
@@ -658,7 +658,7 @@ async function afterAuthentication(){
  closeAuth();
  document.getElementById("menuCustomerName").textContent=displayName;
  document.getElementById("menuCustomerEmail").textContent=currentUser?.email||"";
- await loadCustomerOrders();
+ loadCustomerOrders();
  subscribeCustomerOrders();
  if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
 }
@@ -774,7 +774,8 @@ async function initializeAuth(){
    });
    return;
   }
-  if(currentUser&&event==="SIGNED_IN")afterAuthentication();
+  // La autenticación se completa en submitAuth. No ejecutar consultas Supabase
+  // dentro de onAuthStateChange: puede bloquear el candado interno de Auth.
  });
 }
 
