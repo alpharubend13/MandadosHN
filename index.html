@@ -720,6 +720,9 @@ function openAccountFromMenu(){
 }
 async function menuSignOut(){closeCustomerMenu();await signOut();}
 let customerOrdersChannel=null;
+function esc(value){
+ return String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+}
 const orderStatusInfo={pending:{label:"Pedido recibido · Buscando repartidor",step:0,description:"Tu pedido fue registrado y está pendiente de asignación."},accepted:{label:"Repartidor asignado",step:1,description:"Un repartidor aceptó tu pedido."},on_the_way:{label:"En camino",step:2,description:"El repartidor inició la entrega."},delivered:{label:"Pedido entregado",step:3,description:"La entrega fue confirmada."},cancelled:{label:"Pedido cancelado",step:0,description:"Este pedido fue cancelado."}};
 async function loadCustomerOrders(){
  const box=document.getElementById("customerOrders");
