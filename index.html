@@ -86,6 +86,7 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
  </div>
  <div>Compras fáciles, hasta tu puerta</div>
  <div class="header-actions">
+  <span id="authUserLabel" class="auth-user" hidden></span>
   <button id="authHeaderButton" onclick="openAuth('login')">Iniciar sesión</button>
  </div>
 </header>
@@ -603,9 +604,13 @@ async function submitAuth(){
  finally{button.disabled=false}
 }
 async function afterAuthentication(){
- const name=currentUser?.user_metadata?.full_name||currentUser?.email||"Mi cuenta";
  try{await saveSignupAddress(currentUser)}catch(e){console.error("No se pudo guardar la dirección de registro:",e)}
  try{await saveCustomerProfile(currentUser)}catch(e){console.error("No se pudo guardar el perfil del cliente:",e)}
+ const userLabel=document.getElementById("authUserLabel");
+ const displayName=(currentUser?.user_metadata?.full_name||currentUser?.user_metadata?.name||currentUser?.email||"Mi cuenta").trim();
+ userLabel.textContent=displayName;
+ userLabel.title=currentUser?.email||displayName;
+ userLabel.hidden=false;
  const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
  closeAuth();
  if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
@@ -614,6 +619,7 @@ async function signOut(){
  const {error}=await db.auth.signOut();
  if(error){alert("No se pudo cerrar sesión: "+error.message);return}
  currentUser=null;cart=[];updateCart();
+ const userLabel=document.getElementById("authUserLabel");userLabel.textContent="";userLabel.title="";userLabel.hidden=true;
  const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
 }
 async function initializeAuth(){
