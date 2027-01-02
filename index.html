@@ -73,6 +73,21 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
  .order-step.done{background:#168bd2}
  .order-items{color:#475569;font-size:14px;line-height:1.6}
  .orders-empty{padding:15px;color:#64748b;background:#f8fafc;border-radius:9px}
+.menu-toggle{background:transparent;color:white;font-size:27px;padding:5px 9px;line-height:1}
+.customer-menu{position:fixed;z-index:21;top:0;left:0;width:min(86vw,360px);height:100dvh;background:#fff;color:#183153;padding:24px 18px;box-shadow:8px 0 28px #0002;transform:translateX(-110%);transition:transform .24s ease;overflow-y:auto}
+.customer-menu.open{transform:translateX(0)}
+.menu-backdrop{display:none;position:fixed;inset:0;background:#10243b88;z-index:20}
+.menu-backdrop.open{display:block}
+.menu-close{display:block;margin-left:auto;background:#edf2f7;color:#183153;font-size:24px;width:38px;height:38px;padding:0}
+.menu-profile{display:flex;align-items:center;gap:12px;margin:12px 0 20px}
+.menu-avatar{width:52px;height:52px;border-radius:50%;background:#e1edfa;display:grid;place-items:center;font-size:26px;flex:none}
+.menu-profile strong,.menu-profile small{display:block;overflow-wrap:anywhere}
+.menu-profile small{font-size:12px;color:#64748b;margin-top:4px}
+.menu-promo{height:145px;border-radius:14px;background:linear-gradient(135deg,#f3f6fb,#e1edfa);display:grid;place-items:center;font-size:64px;margin:12px 0 24px}
+.menu-section-label{font-size:12px;font-weight:bold;color:#64748b;margin:0 0 10px}
+.menu-item{display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:transparent;color:#183153;padding:15px 10px;font-size:16px;border-radius:9px}
+.menu-item:hover{background:#f1f5f9}
+.menu-divider{height:1px;background:#e2e8f0;margin:14px 0}
 @media(max-width:600px){
  .hero h1{font-size:26px}
  .hero{padding:30px 6%}
@@ -89,16 +104,30 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
 </head>
 <body>
 <header>
+ <button class="menu-toggle" aria-label="Abrir menú" onclick="openCustomerMenu()">☰</button>
  <div>
   <div class="logo">🛒 MandadosHN</div>
   <div>📍 Puerto Cortés, Honduras</div>
  </div>
- <div>Compras fáciles, hasta tu puerta</div>
  <div class="header-actions">
-  <span id="authUserLabel" class="auth-user" hidden></span>
   <button id="authHeaderButton" onclick="openAuth('login')">Iniciar sesión</button>
  </div>
 </header>
+<div id="customerMenuBackdrop" class="menu-backdrop" onclick="closeCustomerMenu()"></div>
+<aside id="customerMenu" class="customer-menu" aria-label="Menú del cliente" aria-hidden="true">
+ <button class="menu-close" aria-label="Cerrar menú" onclick="closeCustomerMenu()">×</button>
+ <div class="menu-profile">
+  <div class="menu-avatar">👤</div>
+  <div><strong id="menuCustomerName">Mi cuenta</strong><small id="menuCustomerEmail">Inicia sesión para ver tu cuenta</small></div>
+ </div>
+ <div class="menu-promo" id="menuPromoImage" aria-label="Imagen promocional">🍇</div>
+ <div class="menu-section-label">MI CUENTA</div>
+ <button class="menu-item" onclick="showHomeFromMenu()">🏪 <span>Supermercados</span></button>
+ <button class="menu-item" onclick="showCustomerOrders()">🧾 <span>Mis pedidos</span></button>
+ <button class="menu-item" onclick="openAccountFromMenu()">⚙️ <span>Configuración de cuenta</span></button>
+ <div class="menu-divider"></div>
+ <button class="menu-item" onclick="menuSignOut()">↪ <span>Cerrar sesión</span></button>
+</aside>
 
 <section class="hero">
  <h1>¡Tus compras sin salir de casa!</h1>
@@ -126,7 +155,7 @@ footer{text-align:center;padding:25px;color:#64748b;font-size:13px}
 
  
   <section id="myOrdersSection" class="orders-section" hidden>
-   <div class="order-top"><div><h2 style="margin:0">Mis pedidos</h2><p class="subtitle" style="margin:6px 0 0">Consulta el avance de tus compras.</p></div><button class="back" style="margin:0" onclick="loadCustomerOrders()">↻ Actualizar</button></div>
+   <div class="order-top"><div><button class="back" onclick="showHomeFromOrders()">← Volver</button><h2 style="margin:8px 0 0">Mis pedidos</h2><p class="subtitle" style="margin:6px 0 0">Consulta el avance de tus compras.</p></div><button class="back" style="margin:0" onclick="loadCustomerOrders()">↻ Actualizar</button></div>
    <div id="customerOrders"><div class="orders-empty">Inicia sesión para consultar tus pedidos.</div></div>
   </section>
 
@@ -627,7 +656,8 @@ async function afterAuthentication(){
  userLabel.hidden=false;
  const button=document.getElementById("authHeaderButton");button.textContent="Cerrar sesión";button.onclick=signOut;
  closeAuth();
- document.getElementById('myOrdersSection').hidden=false;
+ document.getElementById("menuCustomerName").textContent=displayName;
+ document.getElementById("menuCustomerEmail").textContent=currentUser?.email||"";
  await loadCustomerOrders();
  subscribeCustomerOrders();
  if(pendingCartAction){const action=pendingCartAction;pendingCartAction=null;addToCart(action.product,action.quantity);}
@@ -637,11 +667,55 @@ async function signOut(){
  if(error){alert("No se pudo cerrar sesión: "+error.message);return}
  currentUser=null;cart=[];updateCart();
  document.getElementById('myOrdersSection').hidden=true;
+ document.getElementById("menuCustomerName").textContent="Mi cuenta";
+ document.getElementById("menuCustomerEmail").textContent="Inicia sesión para ver tu cuenta";
+ closeCustomerMenu();
  document.getElementById('customerOrders').innerHTML='<div class="orders-empty">Inicia sesión para consultar tus pedidos.</div>';
  if(customerOrdersChannel){db.removeChannel(customerOrdersChannel);customerOrdersChannel=null;}
  const userLabel=document.getElementById("authUserLabel");userLabel.textContent="";userLabel.title="";userLabel.hidden=true;
  const button=document.getElementById("authHeaderButton");button.textContent="Iniciar sesión";button.onclick=()=>openAuth("login");
 }
+function openCustomerMenu(){
+ const menu=document.getElementById("customerMenu");
+ document.getElementById("customerMenuBackdrop").classList.add("open");
+ menu.classList.add("open");menu.setAttribute("aria-hidden","false");
+}
+function closeCustomerMenu(){
+ document.getElementById("customerMenuBackdrop").classList.remove("open");
+ const menu=document.getElementById("customerMenu");
+ menu.classList.remove("open");menu.setAttribute("aria-hidden","true");
+}
+function showCustomerOrders(){
+ closeCustomerMenu();
+ if(!currentUser){openAuth("login");document.getElementById("authMessage").textContent="Inicia sesión para consultar tus pedidos.";return;}
+ document.getElementById("storeSection").hidden=true;
+ document.getElementById("shopSection").hidden=true;
+ document.getElementById("myOrdersSection").hidden=false;
+ document.querySelector(".hero").hidden=true;
+ loadCustomerOrders();
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function showHomeFromOrders(){
+ document.getElementById("myOrdersSection").hidden=true;
+ document.getElementById("storeSection").hidden=false;
+ document.querySelector(".hero").hidden=false;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function showHomeFromMenu(){
+ closeCustomerMenu();
+ document.getElementById("myOrdersSection").hidden=true;
+ document.getElementById("shopSection").hidden=true;
+ document.getElementById("storeSection").hidden=false;
+ document.querySelector(".hero").hidden=false;
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+function openAccountFromMenu(){
+ closeCustomerMenu();
+ if(!currentUser){openAuth("login");return;}
+ openAuth("login");
+ document.getElementById("authMessage").textContent="Tu cuenta está identificada con "+(currentUser.email||"tu correo")+".";
+}
+async function menuSignOut(){closeCustomerMenu();await signOut();}
 let customerOrdersChannel=null;
 const orderStatusInfo={pending:{label:"Pedido recibido · Buscando repartidor",step:0,description:"Tu pedido fue registrado y está pendiente de asignación."},accepted:{label:"Repartidor asignado",step:1,description:"Un repartidor aceptó tu pedido."},on_the_way:{label:"En camino",step:2,description:"El repartidor inició la entrega."},delivered:{label:"Pedido entregado",step:3,description:"La entrega fue confirmada."},cancelled:{label:"Pedido cancelado",step:0,description:"Este pedido fue cancelado."}};
 async function loadCustomerOrders(){
